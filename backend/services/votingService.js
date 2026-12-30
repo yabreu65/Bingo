@@ -34,30 +34,34 @@ async function createVoting(gameId, roomCode, challengeType, challengeText, perf
  */
 async function submitVote(voteId, voterId, voterName, stars) {
   try {
-    const vote = await Vote.findById(voteId);
+    // Serialize submissions with an optimistic version check. A close can win
+    // between the read and save, so the save must also require an open vote.
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const vote = await Vote.findById(voteId);
+      if (!vote) throw new Error('Votación no encontrada');
+      if (vote.isComplete) throw new Error('La votación ya está cerrada');
 
-    if (!vote) {
-      throw new Error('Votación no encontrada');
-    }
-
-    if (vote.isComplete) {
-      throw new Error('La votación ya está cerrada');
-    }
-
-    // Agregar el voto usando el método del modelo
-    vote.addVote(voterId, voterName, stars);
-    await vote.save();
-
-    logger.info(`Voto agregado: ${voterName} votó ${stars} estrellas`);
-
-    return {
-      vote,
-      stats: {
-        totalVotes: vote.totalVotes,
-        averageStars: vote.averageStars,
-        bonusPoints: vote.bonusPoints
+      vote.addVote(voterId, voterName, stars);
+      vote.$where = { isComplete: false };
+      vote.increment();
+      try {
+        await vote.save();
+      } catch (error) {
+        if (error.name === 'VersionError' || error.name === 'DocumentNotFoundError') continue;
+        throw error;
       }
-    };
+
+      logger.info(`Voto agregado: ${voterName} votó ${stars} estrellas`);
+      return {
+        vote,
+        stats: {
+          totalVotes: vote.totalVotes,
+          averageStars: vote.averageStars,
+          bonusPoints: vote.bonusPoints
+        }
+      };
+    }
+    throw new Error('No se pudo registrar el voto por concurrencia');
   } catch (error) {
     logger.error('Error agregando voto:', error);
     throw error;
@@ -67,9 +71,10 @@ async function submitVote(voteId, voterId, voterName, stars) {
 /**
  * Completar una votación y calcular resultados finales
  */
-async function completeVoting(voteId) {
+async function completeVoting(voteId, session) {
   try {
-    const vote = await Vote.findById(voteId);
+    const query = Vote.findById(voteId);
+    const vote = await (session ? query.session(session) : query);
 
     if (!vote) {
       throw new Error('Votación no encontrada');
@@ -80,7 +85,7 @@ async function completeVoting(voteId) {
     vote.isComplete = true;
     vote.completedAt = new Date();
 
-    await vote.save();
+    await vote.save(session ? { session } : undefined);
 
     logger.info(`Votación completada: ${vote._id} - Promedio: ${vote.averageStars} estrellas`);
 

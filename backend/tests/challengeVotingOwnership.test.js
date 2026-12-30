@@ -503,7 +503,7 @@ describe('challenge and voting socket identity', () => {
   test('awards a voting bonus only once when completion events race', async () => {
     const hostCapability = 'host-secret';
     const room = {
-      _id: 'room-a', code: 'ROOMA1', host: 'host-a',
+      _id: 'room-a', code: 'ROOMA1', host: 'host-a', currentGame: 'game-a',
       hostCapabilityHash: require('../middleware/socketAuthMiddleware')
         .createHostCapabilityHash(hostCapability, 'room-a')
     };
@@ -516,6 +516,8 @@ describe('challenge and voting socket identity', () => {
     Room.findOne.mockReturnValue({ select: jest.fn().mockResolvedValue(room) });
     Vote.findById.mockResolvedValue({ _id: 'vote-a', roomCode: room.code });
     votingService.completeVoting.mockResolvedValue(results);
+    const transaction = jest.spyOn(require('mongoose').connection, 'transaction')
+      .mockImplementation(fn => fn({}));
     Game.findOne.mockResolvedValue(game);
     Game.findOneAndUpdate.mockResolvedValueOnce(game).mockResolvedValueOnce(null);
     jest.spyOn(Player, 'findOneAndUpdate').mockResolvedValue(player);
@@ -531,8 +533,10 @@ describe('challenge and voting socket identity', () => {
     expect(Player.findOneAndUpdate).toHaveBeenCalledTimes(1);
     expect(Player.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: player._id, room: room._id },
-      { $inc: { 'stats.points': results.bonusPoints } }
+      { $inc: { 'stats.points': results.bonusPoints } },
+      { session: {} }
     );
+    transaction.mockRestore();
   });
 
   test('blocks voting-stat reads for a room other than the socket-bound room', async () => {

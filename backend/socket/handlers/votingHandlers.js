@@ -1,3 +1,4 @@
+const mongoose = require('mongoose');
 const logger = require('../../config/logger');
 const votingService = require('../../services/votingService');
 const Room = require('../../models/Room');
@@ -5,6 +6,43 @@ const Game = require('../../models/Game');
 const Player = require('../../models/Player');
 const Vote = require('../../models/Vote');
 const { isRoomHost, emitPermissionError } = require('../../middleware/socketAuthMiddleware');
+
+const votingTimers = new Map();
+
+function clearVotingTimer(voteId) {
+  const key = voteId.toString();
+  const timer = votingTimers.get(key);
+  if (timer) clearTimeout(timer.handle);
+  votingTimers.delete(key);
+}
+
+function scheduleVotingDeadline(io, room, voteId, delay) {
+  const key = voteId.toString();
+  const entry = { handle: null, retries: 0 };
+  votingTimers.set(key, entry);
+  const schedule = ms => {
+    entry.handle = setTimeout(async () => {
+      if (votingTimers.get(key) !== entry) return;
+      try {
+        const currentRoom = await Room.findOne({ code: room.code });
+        if (currentRoom && currentRoom._id.toString() === room._id.toString()) {
+          await completeActiveVoting(io, currentRoom, voteId);
+        }
+        if (votingTimers.get(key) === entry) clearVotingTimer(voteId);
+      } catch (error) {
+        logger.error('[VOTING] Error finalizando votación automática:', error);
+        if (votingTimers.get(key) !== entry) return;
+        if (entry.retries < 3) {
+          schedule(1000 * (2 ** entry.retries++));
+        } else {
+          clearVotingTimer(voteId); // Host can retry manually when storage recovers.
+        }
+      }
+    }, ms);
+    entry.handle.unref?.();
+  };
+  schedule(delay);
+}
 
 /**
  * Iniciar votación después de completar un challenge
@@ -108,6 +146,9 @@ async function startVoting(io, socket, data = {}) {
 
     io.to(roomCode).emit('votingStarted', votingData);
 
+    scheduleVotingDeadline(io, room, vote._id,
+      Math.max(0, new Date(game.activeVoting.endTime).getTime() - Date.now()));
+
     logger.info(`[VOTING] Votación iniciada: ${vote._id}`);
   } catch (error) {
     logger.error('[VOTING] Error iniciando votación:', error);
@@ -165,9 +206,13 @@ async function castVote(io, socket, data = {}) {
     // Agregar el voto
     const { vote, stats } = await votingService.submitVote(voteId, voter._id, voterName, stars);
 
-    // Actualizar el juego
-    game.activeVoting.votesReceived = vote.totalVotes;
-    await game.save();
+    // Never resurrect a voting cleared while the accepted vote was in flight.
+    // $max also prevents an older concurrent response from decreasing the count.
+    const activeGame = await Game.findOneAndUpdate(
+      { _id: game._id, 'activeVoting.voteId': voteId },
+      { $max: { 'activeVoting.votesReceived': vote.totalVotes } },
+      { new: true }
+    );
 
     // Emitir confirmación al votante
     socket.emit('voteConfirmed', {
@@ -177,12 +222,12 @@ async function castVote(io, socket, data = {}) {
 
     // Obtener la sala para emitir update a todos
     const voteRoom = await Room.findOne({ code: vote.roomCode });
-    if (voteRoom) {
+    if (voteRoom && activeGame) {
       // Emitir update de votación a todos
       io.to(vote.roomCode).emit('votingUpdate', {
         voteId,
-        votesReceived: vote.totalVotes,
-        totalVoters: game?.activeVoting?.totalVoters || 0,
+        votesReceived: activeGame.activeVoting.votesReceived,
+        totalVoters: activeGame.activeVoting.totalVoters || 0,
         currentAverage: stats.averageStars
       });
     }
@@ -218,50 +263,43 @@ async function endVoting(io, socket, data = {}) {
       return;
     }
 
-    // Completar la votación
-    const results = await votingService.completeVoting(voteId);
-
-    // Claim completion atomically so duplicate or concurrent host events cannot award twice.
-    const game = await Game.findOne({ 'activeVoting.voteId': voteId });
-    if (game) {
-      const completedGame = await Game.findOneAndUpdate(
-        {
-          _id: game._id,
-          'activeVoting.voteId': voteId,
-          completedVotes: { $ne: voteId }
-        },
-        {
-          $addToSet: { completedVotes: voteId },
-          $set: { activeVoting: null }
-        },
-        { new: true }
-      );
-
-      if (completedGame) {
-        await Player.findOneAndUpdate(
-          { _id: results.performerId, room: room._id },
-          { $inc: { 'stats.points': results.bonusPoints } }
-        );
-      }
-    }
-
-    // Emitir resultados a todos
-    io.to(roomCode).emit('votingResults', {
-      voteId: results.voteId,
-      performerId: results.performerId,
-      performerName: results.performerName,
-      challengeType: results.challengeType,
-      totalVotes: results.totalVotes,
-      averageStars: results.averageStars,
-      bonusPoints: results.bonusPoints,
-      distribution: results.distribution
-    });
-
-    logger.info(`[VOTING] Votación finalizada. Promedio: ${results.averageStars} estrellas, Bonus: ${results.bonusPoints} pts`);
+    await completeActiveVoting(io, room, voteId);
   } catch (error) {
     logger.error('[VOTING] Error finalizando votación:', error);
     socket.emit('error', { message: 'Error finalizando votación' });
   }
+}
+
+// Both deadline and authenticated host requests must win the same atomic claim.
+async function completeActiveVoting(io, room, voteId) {
+  if (!room.currentGame || room.isActive === false) return;
+  const game = await Game.findOne({ _id: room.currentGame, room: room._id, 'activeVoting.voteId': voteId });
+  if (!game || game._id.toString() !== room.currentGame.toString()) return;
+  const results = await mongoose.connection.transaction(async session => {
+    const completedGame = await Game.findOneAndUpdate(
+      { _id: game._id, room: room._id, status: { $in: ['active', 'paused'] },
+        'activeVoting.voteId': voteId, completedVotes: { $ne: voteId } },
+      { $addToSet: { completedVotes: voteId }, $set: { activeVoting: null } },
+      { new: true, session }
+    );
+    if (!completedGame) return null;
+    const completed = await votingService.completeVoting(voteId, session);
+    await Player.findOneAndUpdate(
+      { _id: completed.performerId, room: room._id },
+      { $inc: { 'stats.points': completed.bonusPoints } },
+      { session }
+    );
+    return completed;
+  }, { readConcern: { level: 'snapshot' }, writeConcern: { w: 'majority' }, maxCommitTimeMS: 10000 });
+  if (!results) return;
+  clearVotingTimer(voteId);
+  io.to(room.code).emit('votingResults', {
+    voteId: results.voteId, performerId: results.performerId,
+    performerName: results.performerName, challengeType: results.challengeType,
+    totalVotes: results.totalVotes, averageStars: results.averageStars,
+    bonusPoints: results.bonusPoints, distribution: results.distribution
+  });
+  logger.info(`[VOTING] Votación finalizada. Promedio: ${results.averageStars} estrellas, Bonus: ${results.bonusPoints} pts`);
 }
 
 /**
