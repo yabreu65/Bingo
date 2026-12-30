@@ -16,6 +16,12 @@ vi.mock('../../context/useSocket', () => ({
   useSocket: () => ({ socket: socketTest.socket, joinRoom: socketTest.joinRoom })
 }));
 
+vi.mock('../../utils/networkUtils', () => ({ getShareableUrl: () => 'http://192.0.2.15:5190' }));
+vi.mock('../../context/SocketContext', () => ({ SocketProvider: ({ children }) => children }));
+vi.mock('../TVDisplay/TVDisplay', () => ({ default: ({ roomCode, tvCapability }) => (
+  <p>{roomCode === 'ABC123' && tvCapability === 'tv-only' ? 'TV de la sala' : 'TV sin autorización'}</p>
+) }));
+
 vi.mock('react-hot-toast', () => ({
   default: { success: vi.fn(), error: vi.fn(), info: vi.fn() }
 }));
@@ -151,5 +157,49 @@ describe('Organizador: jerarquía visual y navegación móvil', () => {
     expect(actions).toHaveTextContent('Abrir TV');
     expect(container).not.toHaveTextContent('Playlist A');
     expect(container).toHaveTextContent('Repertorio');
+  });
+});
+
+it("keeps device exit in the organizer header and explains the pre-game number", () => {
+  const { container } = render(<OrganizerDashboard roomData={roomData} onLocalExit={vi.fn()} />);
+  expect(container.querySelector(".organizer-header")).toHaveTextContent("Panel del organizador");
+  expect(container.querySelector(".organizer-header button.organizer-device-exit")).toHaveTextContent("Salir de este dispositivo");
+  expect(container.querySelector(".organizer-current-number")).toHaveTextContent("El primer número aparecerá al iniciar la partida.");
+});
+
+
+describe('Organizador: abrir TV local', () => {
+  it('abre la TV en el origen del panel sin credenciales en el enlace', () => {
+    const popup = { postMessage: vi.fn() };
+    const open = vi.spyOn(window, 'open').mockReturnValue(popup);
+    try {
+      render(<OrganizerDashboard roomData={roomData} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Abrir TV' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Abrir TV en otra ventana' }));
+      expect(open).toHaveBeenCalledWith(`${window.location.origin}/tv/ABC123`, 'bingo-tv-ABC123');
+      act(() => window.dispatchEvent(new MessageEvent('message', {
+        origin: window.location.origin,
+        source: popup,
+        data: { type: 'bingo-tv-ready', roomCode: 'ABC123' }
+      })));
+      expect(screen.queryByRole('dialog', { name: 'Pantalla de TV' })).not.toBeInTheDocument();
+    } finally { open.mockRestore(); }
+  });
+
+  it('muestra la TV autorizada en el panel sin depender de ventanas nuevas y permite cerrarla', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    try {
+      render(<OrganizerDashboard roomData={roomData} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Abrir TV' }));
+      expect(await screen.findByText('TV de la sala')).toBeVisible();
+      expect(screen.getByRole('dialog', { name: 'Pantalla de TV' })).toBeVisible();
+      expect(open).not.toHaveBeenCalled();
+      fireEvent.click(screen.getByRole('button', { name: 'Abrir TV en otra ventana' }));
+      expect(open).toHaveBeenCalledOnce();
+      expect(screen.getByRole('dialog', { name: 'Pantalla de TV' })).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: 'Volver al panel' }));
+      expect(screen.queryByRole('dialog', { name: 'Pantalla de TV' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Abrir TV' })).toBeVisible();
+    } finally { open.mockRestore(); }
   });
 });

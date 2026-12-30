@@ -508,3 +508,162 @@
   filter: saturate(.3);
   cursor: not-allowed;
 }
+
+
+/* Live console: a single visual lead, quiet surfaces, and explicit action roles. */
+.organizer-dashboard {
+  background: radial-gradient(ellipse at 35% 0%, var(--pf-surface-raised), var(--pf-bg) 56%) !important;
+  font-family: var(--pf-font-sans);
+}
+.organizer-dashboard > .organizer-shell { max-width: 1366px; }
+.organizer-dashboard .organizer-header {
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--pf-border);
+  border-radius: 0;
+  box-shadow: none;
+  padding: 0 0 var(--pf-space-4);
+}
+.organizer-dashboard .organizer-heading .organizer-eyebrow {
+  margin: 0 0 var(--pf-space-1);
+  color: var(--pf-accent-strong);
+  font-size: var(--pf-text-xs);
+  font-weight: 700;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.organizer-dashboard .organizer-heading h1 { font-weight: 800; letter-spacing: -.045em; }
+.organizer-dashboard .organizer-header-actions { gap: var(--pf-space-2); }
+.organizer-dashboard .organizer-header-actions .organizer-game-status {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--pf-space-2);
+  padding: var(--pf-space-2) var(--pf-space-3);
+  min-height: var(--pf-touch-target);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-sm);
+  color: var(--pf-accent-strong);
+  background: var(--pf-surface);
+  font-size: var(--pf-text-sm);
+  font-weight: 700;
+}
+.organizer-dashboard .organizer-game-status[data-game-state="playing"] { color: var(--pf-success); }
+.organizer-dashboard .organizer-game-status[data-game-state="finished"] { color: var(--pf-text-muted); }
+.organizer-game-status span { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.organizer-dashboard .organizer-header-actions .organizer-device-exit {
+  padding-inline: var(--pf-space-3);
+  color: var(--pf-text-muted);
+  border: 1px solid transparent;
+  border-radius: var(--pf-radius-sm);
+  font-size: var(--pf-text-sm);
+  text-align: start;
+}
+.organizer-dashboard .organizer-device-exit:hover { color: var(--pf-text); border-color: var(--pf-border); }
+.organizer-dashboard .organizer-stats > div,
+.organizer-dashboard .organizer-pane > section {
+  background: var(--pf-surface) !important;
+  box-shadow: none !important;
+}
+.organizer-dashboard .organizer-stats > div { padding-block: var(--pf-space-3); }
+.organizer-dashboard .organizer-stats > div > div:first-child {
+  background: var(--pf-surface-raised) !important;
+  color: var(--pf-accent-strong) !important;
+  box-shadow: none !important;
+}
+.organizer-dashboard .organizer-stats > div > div:first-child svg { color: var(--pf-accent-strong) !important; }
+.organizer-dashboard .organizer-pane .organizer-current-number {
+  padding-block: clamp(20px, 3vh, 36px);
+  background: radial-gradient(ellipse at 50% 55%, var(--pf-surface-raised), var(--pf-surface) 74%) !important;
+  border-width: 1px;
+}
+.organizer-dashboard .organizer-current-number > p:first-child {
+  margin-bottom: var(--pf-space-2);
+  font-size: var(--pf-text-xs);
+  letter-spacing: .16em;
+}
+.organizer-number-value {
+  color: var(--pf-accent-strong);
+  font-size: clamp(4.5rem, 10vw, 8rem);
+  font-variant-numeric: tabular-nums;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  line-height: 1;
+}
+.organizer-number-value > span[aria-hidden="true"] { color: var(--pf-text-muted); }
+.organizer-number-hint { margin-top: var(--pf-space-2); color: var(--pf-text-muted); font-size: var(--pf-text-sm); }
+.organizer-dashboard .organizer-control-grid button,
+.organizer-dashboard .organizer-event-grid button,
+.organizer-dashboard .organizer-access-actions button {
+  min-height: var(--pf-touch-target);
+  box-shadow: none !important;
+}
+.organizer-dashboard .organizer-control-grid button.bg-gradient-to-r.from-red-600 {
+  color: var(--pf-danger) !important;
+  background: var(--pf-surface) !important;
+  border: 1px solid currentColor !important;
+}
+.organizer-dashboard .organizer-invite-panel .organizer-access-actions button {
+  color: var(--pf-text) !important;
+  background: var(--pf-surface-raised) !important;
+  border: 1px solid var(--pf-border) !important;
+}
+.organizer-dashboard .organizer-invite-panel .organizer-access-actions button:hover { border-color: var(--pf-accent) !important; }
+.organizer-dashboard .organizer-player-search > svg {
+  position: absolute;
+  inset-inline-start: var(--pf-space-3);
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--pf-text-muted);
+  pointer-events: none;
+}
+.organizer-dashboard .organizer-player-search > input { padding-inline-start: var(--pf-space-6); }
+.organizer-invite { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pf-space-3); margin: 0 0 var(--pf-space-4); }
+.organizer-qr-frame {
+  flex: 0 1 128px;
+  max-width: 100%;
+  padding: var(--pf-space-2);
+  background: white;
+  border-radius: var(--pf-radius-sm);
+}
+.organizer-qr-frame svg { display: block; max-width: 100%; }
+.organizer-invite figcaption { display: grid; flex: 1 1 120px; gap: var(--pf-space-1); color: var(--pf-text-muted); font-size: var(--pf-text-sm); }
+.organizer-invite figcaption strong { color: var(--pf-text); }
+@media (max-width: 767px) {
+  .organizer-dashboard .organizer-header-actions { justify-content: flex-start !important; }
+  .organizer-dashboard .organizer-header-actions .organizer-device-exit { padding-inline: var(--pf-space-2); }
+  .organizer-number-value { font-size: clamp(4rem, 18vw, 6rem); }
+}
+
+/* Same-page TV when the browser does not allow a separate window. */
+.organizer-inline-tv {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: auto;
+  background: var(--pf-bg);
+  color: var(--pf-text);
+}
+.organizer-inline-tv-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pf-space-2);
+  position: fixed;
+  z-index: 10000;
+  inset-block-start: max(var(--pf-space-3), env(safe-area-inset-top));
+  inset-inline-end: max(var(--pf-space-3), env(safe-area-inset-right));
+  max-width: calc(100% - 2 * var(--pf-space-3));
+}
+.organizer-inline-tv-controls p { flex-basis: 100%; background: var(--pf-surface); padding: var(--pf-space-2); }
+.organizer-dashboard .organizer-inline-tv-controls button {
+  padding-inline: var(--pf-space-3);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-sm);
+  background: var(--pf-surface);
+  color: var(--pf-text);
+}

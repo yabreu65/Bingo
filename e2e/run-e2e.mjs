@@ -737,8 +737,11 @@ async function main() {
     console.log('  visual card values match the persisted backend matrix');
 
     console.log('E2E 3/10: TV popup authorization, game start, Socket.IO and music resource');
+    await hostPage.getByRole('button', { name: 'Abrir TV', exact: true }).click();
+    const inlineTV = hostPage.getByRole('dialog', { name: 'Pantalla de TV' });
+    await inlineTV.locator('.tv-display-grid').waitFor({ state: 'visible' });
     const popupPromise = hostPage.waitForEvent('popup', { timeout: 10000 });
-    await hostPage.getByRole('button', { name: /Abrir TV/ }).click();
+    await inlineTV.getByRole('button', { name: 'Abrir TV en otra ventana' }).click();
     const tvPage = await popupPromise;
     const centralTvMediaRequests = [];
     if (localTvMode) {

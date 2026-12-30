@@ -1,12 +1,13 @@
 "use client";
-import { useState, useEffect, useCallback } from 'react';
+import { lazy, Suspense, useState, useEffect, useCallback, useRef } from 'react';
+import { SocketProvider } from '../../context/SocketContext';
 import toast from 'react-hot-toast';
 import { showError, showSuccess } from '../../utils/toastUtils';
 import { useSocket } from '../../context/useSocket';
 import { API_URL } from '../../config/api';
 import { QRCodeSVG } from 'qrcode.react';
 // eslint-disable-next-line no-unused-vars
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion } from 'framer-motion';
 import { Play, Pause, RefreshCw, Users, Link as LinkIcon, Tv, X, Search, Crown, Mic, Music, Gift, Target, Clock, Video, Eye, CheckCircle, XCircle, Settings } from 'lucide-react';
 import RecordingChallenge from '../Recording/RecordingChallenge';
 import { getShareableUrl } from '../../utils/networkUtils';
@@ -23,16 +24,44 @@ import {
 
 // --- Subcomponentes de UI ---
 
+const TVDisplay = lazy(() => import('../TVDisplay/TVDisplay'));
+
+function InlineTV({ roomCode, tvCapability, onClose, onOpenWindow }) {
+  const dialogRef = useRef(null);
+  const [popupBlocked, setPopupBlocked] = useState(false);
+
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog.open) {
+      if (typeof dialog.showModal === 'function') dialog.showModal();
+      else dialog.setAttribute('open', '');
+    }
+  }, []);
+
+  return (
+    <dialog ref={dialogRef} className="organizer-inline-tv" aria-label="Pantalla de TV" onClose={onClose}>
+      <div className="organizer-inline-tv-controls">
+        <button type="button" onClick={() => setPopupBlocked(!onOpenWindow())}>Abrir TV en otra ventana</button>
+        <button type="button" onClick={() => {
+          if (typeof dialogRef.current.close === 'function') dialogRef.current.close();
+          else onClose();
+        }}>Volver al panel</button>
+        {popupBlocked && <p role="status">El navegador bloqueó la ventana nueva. Podés seguir viendo la TV acá.</p>}
+      </div>
+      <Suspense fallback={<p role="status">Cargando pantalla de TV…</p>}>
+        <SocketProvider>
+          <TVDisplay roomCode={roomCode} tvCapability={tvCapability} />
+        </SocketProvider>
+      </Suspense>
+    </dialog>
+  );
+}
+
 const DashboardSection = ({ title, children, className = '' }) => (
-  <motion.section
-    className={`bg-gradient-to-br from-slate-800/90 to-slate-900/90 border border-slate-700/50 rounded-2xl p-6 shadow-xl backdrop-blur-sm ${className}`}
-    initial={{ opacity: 0, y: 20 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ duration: 0.5 }}
-  >
+  <section className={`bg-gradient-to-br from-slate-800/90 to-slate-900/90 border border-slate-700/50 rounded-2xl p-6 shadow-xl backdrop-blur-sm ${className}`}>
     {title && <h3 className="text-lg font-bold text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 to-purple-400 mb-4">{title}</h3>}
     {children}
-  </motion.section>
+  </section>
 );
 
 const ActionButton = ({ icon, label, onClick, disabled = false, variant = 'primary', className = '' }) => {
@@ -409,7 +438,8 @@ const normalizeRoomState = (room, roomCode) => ({
   players: Array.isArray(room?.players) ? room.players : []
 });
 
-export default function OrganizerDashboard({ roomData, onSessionInvalid }) {
+export default function OrganizerDashboard({ roomData, onSessionInvalid, onLocalExit }) {
+  const [showInlineTV, setShowInlineTV] = useState(false);
   const { socket, joinRoom } = useSocket();
 
   // Estados del componente con valores por defecto seguros
@@ -862,7 +892,7 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid }) {
 
   const shareableBaseUrl = getShareableUrl();
   const joinUrl = createPlayerEntryURL(shareableBaseUrl, roomState.code);
-  const tvUrl = createTVDisplayURL(shareableBaseUrl, roomState.code);
+  const tvUrl = createTVDisplayURL(window.location.origin, roomState.code);
 
   const copyToClipboard = (text, message) => {
     navigator.clipboard.writeText(text);
@@ -911,13 +941,13 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid }) {
       showError('La sesión del anfitrión no tiene credencial para abrir la TV.');
       return;
     }
-    openTVDisplay(
-      window,
-      tvUrl,
-      roomState.code,
-      roomData.tvCapability,
-      () => showError('El navegador bloqueó la ventana de TV. Permití las ventanas emergentes y probá de nuevo.')
-    );
+    setShowInlineTV(true);
+  };
+
+  const handleOpenTVWindow = () => {
+    const tvWindow = openTVDisplay(window, tvUrl, roomState.code, roomData.tvCapability);
+    if (tvWindow) setShowInlineTV(false);
+    return Boolean(tvWindow);
   };
 
   const gameStatusMap = {
@@ -932,24 +962,16 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid }) {
     <div className="organizer-dashboard min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900 text-slate-200 p-4 lg:p-6 font-sans relative overflow-hidden"
       data-mobile-view={mobileView}
       data-admin-open={showAdminCenter}>
-      {/* Background decorativo */}
-      <div className="absolute inset-0 opacity-20">
-        <div className="absolute top-0 left-0 w-96 h-96 bg-indigo-600 rounded-full filter blur-3xl"></div>
-        <div className="absolute bottom-0 right-0 w-96 h-96 bg-purple-600 rounded-full filter blur-3xl"></div>
-      </div>
-
+      {showInlineTV && (
+        <InlineTV roomCode={roomState.code} tvCapability={roomData.tvCapability} onClose={() => setShowInlineTV(false)} onOpenWindow={handleOpenTVWindow} />
+      )}
       <div className="organizer-shell max-w-screen-2xl mx-auto relative z-10 space-y-6">
 
         {/* HEADER COMPLETO */}
-        <motion.header
-          className="organizer-header flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-2"
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
+        <header className="organizer-header flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-2">
           <div className="organizer-heading">
-            <h1 className="text-4xl lg:text-5xl font-black text-transparent bg-clip-text bg-gradient-to-r from-indigo-400 via-purple-400 to-pink-400">
-              🎵 Bingo Bailable
-            </h1>
+            <p className="organizer-eyebrow">Panel del organizador</p>
+            <h1>Bingo Bailable</h1>
             <p className="text-slate-400 mt-2 text-lg">
               Sala: <span className="font-mono text-indigo-400 font-bold text-xl">{roomState.code}</span>
             </p>
@@ -963,14 +985,20 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid }) {
             className="!w-auto"
           />
           <motion.div
-            className={`flex items-center gap-3 px-6 py-3 rounded-full text-white font-bold text-lg ${currentStatus.color} shadow-xl`}
+            className="organizer-game-status"
+            data-game-state={gameState}
             role="status"
           >
-            <span className="w-3 h-3 rounded-full bg-white animate-pulse shadow-lg"></span>
+            <span aria-hidden="true" />
             {currentStatus.text}
           </motion.div>
+          {onLocalExit && (
+            <button type="button" className="organizer-device-exit" onClick={onLocalExit}>
+              Salir de este dispositivo
+            </button>
+          )}
           </div>
-        </motion.header>
+        </header>
 
         {showAdminCenter && (
           <AdminCenter
@@ -1049,27 +1077,14 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid }) {
               <p className="text-slate-300 mb-4 text-lg font-bold uppercase tracking-widest">
                 Número Cantado
               </p>
-              <AnimatePresence mode="wait">
-                <motion.div
-                  key={currentNumber}
-                  initial={{ opacity: 0, scale: 0.5, rotateY: -180 }}
-                  animate={{ opacity: 1, scale: 1, rotateY: 0 }}
-                  exit={{ opacity: 0, scale: 0.5, rotateY: 180 }}
-                  transition={{ type: 'spring', stiffness: 200, damping: 20 }}
-                  className="text-[8rem] lg:text-[11rem] font-black text-transparent bg-clip-text bg-gradient-to-br from-indigo-300 via-purple-300 to-pink-300 tracking-tighter font-mono"
-                  style={{ textShadow: '0 0 80px rgba(99, 102, 241, 0.6)', lineHeight: '1' }}
-                >
-                  {currentNumber || '--'}
-                </motion.div>
-              </AnimatePresence>
+              <div className="organizer-number-value" aria-live="polite">
+                {currentNumber || <span aria-hidden="true">—</span>}
+              </div>
+              {gameState === 'waiting' && !currentNumber && (
+                <p className="organizer-number-hint">El primer número aparecerá al iniciar la partida.</p>
+              )}
               {gameState === 'playing' && (
-                <motion.p
-                  className="text-indigo-300 mt-4 text-sm font-semibold"
-                  animate={{ opacity: [0.5, 1, 0.5] }}
-                  transition={{ repeat: Infinity, duration: 2 }}
-                >
-                  ⏱️ Siguiente número en {nextNumberIn} segundos
-                </motion.p>
+                <p className="organizer-number-hint">Siguiente número en {nextNumberIn} segundos</p>
               )}
             </DashboardSection>
 
@@ -1305,13 +1320,16 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid }) {
 
             <div className="organizer-pane" data-mobile-section="acceso">
             {/* Acceso a la Sala */}
-            <DashboardSection title="🎪 Acceso">
-              <div className="bg-white p-3 rounded-xl w-full max-w-[180px] mx-auto shadow-2xl">
-                <QRCodeSVG value={joinUrl} size="100%" />
-              </div>
-              <p className="text-center text-xs text-slate-400 mt-2 mb-3">
-                Escanea o comparte
-              </p>
+            <DashboardSection title="🎪 Acceso" className="organizer-invite-panel">
+              <figure className="organizer-invite">
+                <div className="organizer-qr-frame">
+                  <QRCodeSVG value={joinUrl} size="100%" />
+                </div>
+                <figcaption>
+                  <strong>Invitá a jugar</strong>
+                  <span>Escaneá el QR o compartí el enlace de la sala.</span>
+                </figcaption>
+              </figure>
               <div className="organizer-access-actions flex flex-col gap-2">
                 <ActionButton
                   icon={<LinkIcon size={16} />}
@@ -1394,11 +1412,12 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid }) {
             <div className="organizer-pane" data-mobile-section="jugadores">
             {/* Jugadores */}
             <DashboardSection title="👥 Jugadores" className="organizer-player-panel flex flex-col max-h-[600px]">
-              <div className="relative mb-3">
-                <Search size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <div className="organizer-player-search relative mb-3">
+                <Search size={16} aria-hidden="true" />
                 <input
                   type="text"
-                  placeholder="Buscar..."
+                  aria-label="Buscar jugadores"
+                  placeholder="Buscar jugadores…"
                   value={searchPlayer}
                   onChange={(e) => setSearchPlayer(e.target.value)}
                   className="w-full bg-slate-700/50 border border-slate-600/50 rounded-lg pl-9 pr-3 py-2 text-sm text-white placeholder:text-slate-400 focus:ring-2 focus:ring-indigo-500 focus:outline-none transition-all"
