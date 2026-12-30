@@ -41,7 +41,7 @@ test.each(['dance', 'riddle'])('simultaneous legitimate %s replies award once an
   const player = joined.body.player;
   const challengeId = `t8-${type}`;
   const game = await Game.create({ room: created.body.room._id, availableNumbers: [1, 2], calledNumbers: [],
-    activeChallenge: { id: challengeId, type, player: player._id, data: { answers: ['yes'] }, responses: [], pointsAwarded: false } });
+    activeChallenge: { id: challengeId, type, player: player._id, data: { answers: ['yes'], ...(type === 'riddle' ? { options: ['no', 'yes', 'maybe'] } : {}) }, responses: [], pointsAwarded: false } });
   const Room = require('../models/Room');
   await Room.updateOne({ _id: created.body.room._id }, { $set: { currentGame: game._id, gameState: 'paused' } });
   // Only unrelated next-number/timer orchestration is suppressed; real socket handlers,
@@ -78,7 +78,7 @@ test.each(['dance', 'riddle'])('simultaneous legitimate %s replies award once an
   serverSocket.removeAllListeners(event);
   serverSocket.on(event, async data => { try { await handlers[0](data); } finally { if (++handled === 2) resolveHandled(); } });
   try {
-    const payload = { roomCode: code, playerId: player._id, challengeId, type, answer: 'yes' };
+    const payload = { roomCode: code, playerId: player._id, challengeId, type, answer: type === 'riddle' ? 1 : 'yes' };
     client.emit(event, payload); client.emit(event, payload);
     let timeout;
     try {

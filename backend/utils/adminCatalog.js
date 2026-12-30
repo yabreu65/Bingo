@@ -1,3 +1,4 @@
+const { hasRiddleOptions } = require('./challengeRules');
 const MAX_IMPORT_ITEMS = 100;
 const MAX_TEXT = 1000;
 const CONTENT_KINDS = new Set(['trivia', 'riddle', 'dance', 'sing', 'group', 'karaoke', 'track']);
@@ -34,6 +35,9 @@ function normalizeContent(kind, input = {}) {
     const answers = Array.isArray(input.acceptedAnswers) ? input.acceptedAnswers : [];
     result.acceptedAnswers = answers.map(answer => text(answer, 200)).filter(Boolean).slice(0, 20);
     if (result.acceptedAnswers.length === 0) throw new Error('La adivinanza requiere al menos una respuesta aceptada');
+    const options = Array.isArray(input.options) ? input.options.map(option => text(option, 200)) : [];
+    if (!hasRiddleOptions(options, result.acceptedAnswers)) throw new Error('La adivinanza requiere opciones distintas y una respuesta correcta');
+    result.options = options;
   }
   if (result.minParticipants > result.maxParticipants) throw new Error('El mínimo de participantes supera al máximo');
   return result;
@@ -60,7 +64,7 @@ function contentToChallenge(content) {
   const points = Number.isInteger(base.points) ? base.points : undefined;
   const duration = Number.isInteger(base.timeLimit) ? base.timeLimit : undefined;
   if (base.kind === 'trivia') return { question: base.statement, options: base.options, correct: base.correctAnswer, points, duration };
-  if (base.kind === 'riddle') return { prompt: base.statement, answers: base.acceptedAnswers, id: base._id?.toString(), points, duration };
+  if (base.kind === 'riddle') return { prompt: base.statement, answers: base.acceptedAnswers, options: base.options, id: base._id?.toString(), points, duration };
   if (base.kind === 'karaoke') return { text: base.statement, title: base.title || base.statement, artist: base.artist, localFile: base.resourceId, karaokeId: base._id?.toString(), points, duration };
   const localMp3 = ['dance', 'group'].includes(base.kind) && base.sourceType === 'local' && /^[a-z0-9-]+\.mp3$/.test(base.resourceId || '');
   return { text: base.statement, deezerId: localMp3 ? undefined : base.resourceId,

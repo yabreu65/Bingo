@@ -16,6 +16,14 @@ const evaluateRiddleAnswer = (answer, acceptedAnswers) => {
   return acceptedAnswers.some((accepted) => withoutArticle(normalizeAnswer(accepted)) === normalizedAnswer);
 };
 
+const hasRiddleOptions = (options, answers) => {
+  if (!Array.isArray(options) || options.length < 2 || options.length > 8 ||
+      options.some(option => typeof option !== 'string' || !normalizeAnswer(option))) return false;
+  const normalized = options.map(normalizeAnswer);
+  return new Set(normalized).size === options.length &&
+    options.filter(option => evaluateRiddleAnswer(option, answers)).length === 1;
+};
+
 const getChallengePoints = (type, outcome = {}) => {
   if (outcome.cancelled || outcome.expired || !outcome.success) return 0;
   if (Number.isInteger(outcome.configuredPoints) && outcome.configuredPoints >= 0) return outcome.configuredPoints;
@@ -25,4 +33,4 @@ const getChallengePoints = (type, outcome = {}) => {
   return GAME_CONSTANTS.POINTS.CHALLENGE_COMPLETED;
 };
 
-module.exports = { normalizeAnswer, evaluateRiddleAnswer, getChallengePoints };
+module.exports = { normalizeAnswer, evaluateRiddleAnswer, hasRiddleOptions, getChallengePoints };

@@ -991,6 +991,12 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
                   <p className="challenge-text">{activeChallenge.type === 'riddle' ? activeChallenge.data?.prompt : activeChallenge.text}</p>
                 )}
 
+                {activeChallenge.type === 'riddle' && Array.isArray(activeChallenge.data?.options) && (
+                  <ol aria-label="Opciones de adivinanza">
+                    {activeChallenge.data.options.map((option, index) => <li key={index}>{option}</li>)}
+                  </ol>
+                )}
+
                 {activeChallenge.deezerId && canUseExternalSources && !['dance', 'group', 'sing'].includes(activeChallenge.type) && (
                   <div className="challenge-music-player" style={{ marginTop: '20px', maxWidth: '500px', margin: '20px auto' }}>
                     <DeezerPlayer

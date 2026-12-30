@@ -31,7 +31,6 @@ const ChallengeModal = ({
   const canRenderLocalMedia = shouldRenderPlayerMedia(multimediaPolicy);
   const canUseExternalSources = shouldUseExternalSources(multimediaPolicy);
   const [selectedAnswer, setSelectedAnswer] = useState(null);
-  const [textAnswer, setTextAnswer] = useState('');
   const [showResult, setShowResult] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [timer, setTimer] = useState(0);
@@ -54,7 +53,7 @@ const ChallengeModal = ({
       setShowResult(true);
     }
     if (activeChallenge?.type === 'riddle' && result?.answer !== undefined) {
-      setTextAnswer(result.answer);
+      setSelectedAnswer(activeChallenge.data?.options?.indexOf(result.answer) ?? null);
       setSubmitted(true);
       setShowResult(true);
     }
@@ -89,7 +88,6 @@ const ChallengeModal = ({
       console.log('🎯 Challenge data:', activeChallenge.data);
 
       setSelectedAnswer(null);
-      setTextAnswer('');
       setShowResult(false);
       setSubmitted(false);
       setCurrentLyricIndex(0);
@@ -216,11 +214,11 @@ const ChallengeModal = ({
     }
   };
 
-  const handleRiddleAnswer = () => {
-    const answer = textAnswer.trim();
-    if (!answer) return;
+  const handleRiddleAnswer = (index) => {
+    if (submitted) return;
+    setSelectedAnswer(index);
     setSubmitted(true);
-    completeChallenge(true, answer);
+    completeChallenge(true, index);
   };
 
   const handleRecordingComplete = (recording) => {
@@ -318,22 +316,17 @@ const ChallengeModal = ({
         {type === 'riddle' && (
           <>
             <div className="challenge-description">{data?.prompt || activeChallenge.text}</div>
-            <input
-              type="text"
-              value={textAnswer}
-              onChange={(event) => setTextAnswer(event.target.value)}
-              maxLength={200}
-              placeholder="Escribí tu respuesta"
-              aria-label="Respuesta de la adivinanza"
-            />
-            <button
-              className="btn-close-challenge"
-              onClick={handleRiddleAnswer}
-              disabled={submitted || !textAnswer.trim()}
-            >
-              {submitted ? 'Respuesta enviada' : 'Enviar respuesta'}
-            </button>
-            {showResult && externalTriviaResult?.result && (
+            {Array.isArray(data?.options) && data.options.length >= 2 ? (
+              <div className="trivia-options" aria-label="Opciones de adivinanza">
+                {data.options.map((option, index) => (
+                  <button type="button" key={index} className={`trivia-option ${selectedAnswer === index ? 'selected' : ''}`}
+                    onClick={() => handleRiddleAnswer(index)} disabled={submitted}>
+                    {option}
+                  </button>
+                ))}
+              </div>
+            ) : <p role="status">Adivinanza no disponible: faltan opciones. Esperá a que termine el tiempo.</p>}
+            {externalTriviaResult?.result && typeof externalTriviaResult.result.success === 'boolean' && (
               <div className={`trivia-result ${externalTriviaResult.result.success ? 'correct' : 'incorrect'}`}>
                 {externalTriviaResult.result.success ? '✅ ¡Respuesta correcta!' : '❌ Respuesta incorrecta'}
               </div>

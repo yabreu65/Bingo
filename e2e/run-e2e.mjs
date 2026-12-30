@@ -35,7 +35,7 @@ const Player = requireFromBackend(join(backendDir, 'models/Player.js'));
 const AdminContent = requireFromBackend(join(backendDir, 'models/AdminContent.js'));
 const Playlist = requireFromBackend(join(backendDir, 'models/Playlist.js'));
 const Prize = requireFromBackend(join(backendDir, 'models/Prize.js'));
-const { getChallengePoints } = requireFromBackend(join(backendDir, 'utils/challengeRules.js'));
+const { getChallengePoints, evaluateRiddleAnswer } = requireFromBackend(join(backendDir, 'utils/challengeRules.js'));
 
 const processes = [];
 const logs = new Map();
@@ -928,15 +928,19 @@ async function main() {
     console.log('E2E 4b/10: riddle, dance, group and karaoke; singing frozen');
     await launchChallengeAndComplete('riddle', async (page) => {
       const game = await gameForRoom();
-      const answer = game.activeChallenge.data.answers[0];
-      await page.getByLabel('Respuesta de la adivinanza').fill(answer);
-      await page.getByRole('button', { name: /Enviar respuesta/ }).click();
+      const { answers, options } = game.activeChallenge.data;
+      const answer = options.find(option => evaluateRiddleAnswer(option, answers));
+      assert.ok(answer, 'Riddle must have a correct option');
+      await page.getByRole('button', { name: answer, exact: true }).click();
       await tvPage.getByRole('status').getByText('RESULTADO DE LA ADIVINANZA').waitFor({ state: 'visible', timeout: 10000 });
       await tvPage.getByText('✅ ¡CORRECTO!').waitFor({ state: 'visible', timeout: 10000 });
     });
     await launchChallengeAndComplete('riddle', async (page) => {
-      await page.getByLabel('Respuesta de la adivinanza').fill('respuesta deliberadamente incorrecta');
-      await page.getByRole('button', { name: /Enviar respuesta/ }).click();
+      const game = await gameForRoom();
+      const { answers, options } = game.activeChallenge.data;
+      const answer = options.find(option => !evaluateRiddleAnswer(option, answers));
+      assert.ok(answer, 'Riddle must have an incorrect option');
+      await page.getByRole('button', { name: answer, exact: true }).click();
       await tvPage.getByRole('status').getByText('RESULTADO DE LA ADIVINANZA').waitFor({ state: 'visible', timeout: 10000 });
       await tvPage.getByText('❌ INCORRECTO').waitFor({ state: 'visible', timeout: 10000 });
       assert.doesNotMatch(await tvPage.locator('body').innerText(), /Failed to fetch/);

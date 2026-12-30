@@ -15,6 +15,8 @@ const stripTriviaAnswers = (value) => {
         challenge.data && typeof challenge.data === 'object') {
       delete challenge.data.correct;
       delete challenge.data.answers;
+      delete challenge.data.correctAnswer;
+      delete challenge.data.acceptedAnswers;
     }
   };
   const redactPoolAnswers = (pools) => {
@@ -24,7 +26,7 @@ const stripTriviaAnswers = (value) => {
       for (const entry of entries) {
         if (!entry || typeof entry !== 'object') continue;
         if (type === 'trivia') delete entry.correct;
-        if (type === 'riddle') delete entry.answers;
+        if (type === 'riddle') { delete entry.answers; delete entry.correct; delete entry.correctAnswer; delete entry.acceptedAnswers; }
       }
     }
   };

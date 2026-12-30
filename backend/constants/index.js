@@ -180,32 +180,32 @@ const CHALLENGE_POOLS = {
     {
       id: 'riddle-001',
       prompt: 'Tengo agujas y no sé coser; tengo números y no sé leer. ¿Qué soy?',
-      answers: ['reloj']
+      answers: ['reloj'], options: ['brújula', 'reloj', 'termómetro', 'balanza']
     },
     {
       id: 'riddle-002',
       prompt: 'Cuanto más quitas, más grande se vuelve. ¿Qué es?',
-      answers: ['un agujero', 'agujero']
+      answers: ['un agujero', 'agujero'], options: ['una montaña', 'un agujero', 'una piedra', 'un árbol']
     },
     {
       id: 'riddle-003',
       prompt: 'Tiene dientes y no come; tiene cabeza y no es persona. ¿Qué es?',
-      answers: ['un ajo', 'ajo']
+      answers: ['un ajo', 'ajo'], options: ['una cebolla', 'un ajo', 'una zanahoria', 'una papa']
     },
     {
       id: 'riddle-004',
       prompt: 'Vuelo sin alas, lloro sin ojos. ¿Qué soy?',
-      answers: ['una nube', 'nube']
+      answers: ['una nube', 'nube'], options: ['un pájaro', 'una cometa', 'una nube', 'un avión']
     },
     {
       id: 'riddle-005',
       prompt: 'Siempre está delante de ti, pero no lo puedes ver. ¿Qué es?',
-      answers: ['el futuro', 'futuro']
+      answers: ['el futuro', 'futuro'], options: ['el pasado', 'el futuro', 'la sombra', 'el espejo']
     },
     {
       id: 'riddle-006',
       prompt: '¿Qué sube y baja sin moverse de su lugar?',
-      answers: ['la escalera', 'escalera']
+      answers: ['la escalera', 'escalera'], options: ['el ascensor', 'la escalera', 'la bicicleta', 'el columpio']
     }
   ],
   karaoke: [

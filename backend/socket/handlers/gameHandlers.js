@@ -234,6 +234,32 @@ async function triggerChallenge(io, roomCode, options = {}) {
     return;
   }
 
+  // Las adivinanzas requieren una pantalla de jugador conectada; la TV no responde por jugadores manuales.
+  const lastType = game.lastChallengeType || null;
+  const configuredTypes = Object.entries(room.config?.enabledChallengeTypes || {})
+    .filter(([type, enabled]) => enabled !== false && type !== 'sing')
+    .map(([type]) => type);
+  const nextType = options.type === 'sing' ? null : (options.type || getNextChallengeType(lastType, configuredTypes));
+  if (!nextType) { logger.warn('Canto desactivado; karaoke disponible'); return; }
+
+  const selectionPlayers = nextType === GAME_CONSTANTS.CHALLENGE_TYPES.RIDDLE
+    ? allEligiblePlayers.filter(player => player.isManual !== true && player.isConnected === true && typeof player.socketId === 'string' && player.socketId.length > 0)
+    : allPlayers;
+  if (nextType === GAME_CONSTANTS.CHALLENGE_TYPES.RIDDLE && selectionPlayers.length === 0) {
+    logger.info(`[${roomCode}] No connected player can answer a riddle; skipping challenge`);
+    game.lastChallengeType = nextType;
+    game.numbersSinceChallenge = 0;
+    await game.save();
+    if (room.gameState !== 'playing') {
+      room.gameState = 'playing';
+      await room.save();
+      io.to(roomCode).emit('game-state-changed', { state: 'playing' });
+    }
+    await scheduleRoomInterval(io, roomCode);
+    ensureWatchdog(roomCode, (rc) => scheduleRoomInterval(io, rc), room.config);
+    return;
+  }
+
   // Verificar si todos los jugadores elegibles ya han participado (completaron la ronda)
   const allHaveParticipated = allEligiblePlayers.every(p => {
     const playerId = p._id ? p._id.toString() : p.playerId;
@@ -251,20 +277,12 @@ async function triggerChallenge(io, roomCode, options = {}) {
   }
 
   // Seleccionar jugadores que no han participado recientemente (incluye digitales y manuales)
-  const eligiblePlayers = selectEligiblePlayers(allPlayers, recentPlayers);
+  const eligiblePlayers = selectEligiblePlayers(selectionPlayers, recentPlayers);
   logger.info(`[${roomCode}] Eligible players for selection: ${eligiblePlayers.length}`);
 
   // Seleccionar jugador aleatorio
   const chosenPlayer = selectRandomPlayer(eligiblePlayers);
   logger.info(`[${roomCode}] ✅ Chosen player: ${chosenPlayer.name}`);
-
-  // Obtener el siguiente tipo de reto basado en el último tipo del juego
-  const lastType = game.lastChallengeType || null;
-  const configuredTypes = Object.entries(room.config?.enabledChallengeTypes || {})
-    .filter(([type, enabled]) => enabled !== false && type !== 'sing')
-    .map(([type]) => type);
-  const nextType = options.type === 'sing' ? null : (options.type || getNextChallengeType(lastType, configuredTypes));
-  if (!nextType) { logger.warn('Canto desactivado; karaoke disponible'); return; }
 
   logger.info(`[${roomCode}] Challenge type: ${nextType} (previous: ${lastType})`);
 
@@ -272,8 +290,7 @@ async function triggerChallenge(io, roomCode, options = {}) {
   const { challenge, updatedPools } = selectRandomChallenge(nextType, game.availablePools);
   if (!challenge) {
     logger.warn(`[${roomCode}] No challenge available for type ${nextType}`);
-    game.availablePools = initializeChallengePools();
-    game.lastChallengeType = null;
+    game.lastChallengeType = nextType;
     await game.save();
     room.gameState = 'playing';
     await room.save();
@@ -294,7 +311,7 @@ async function triggerChallenge(io, roomCode, options = {}) {
   const privateData = nextType === GAME_CONSTANTS.CHALLENGE_TYPES.TRIVIA
     ? { question: challenge.question, options: challenge.options, correct: challenge.correct }
     : nextType === GAME_CONSTANTS.CHALLENGE_TYPES.RIDDLE
-      ? { prompt: challenge.prompt, answers: challenge.answers, id: challenge.id }
+      ? { prompt: challenge.prompt, answers: challenge.answers, options: challenge.options, id: challenge.id }
       : challenge.text || challenge;
   const participants = nextType === GAME_CONSTANTS.CHALLENGE_TYPES.GROUP
     ? allEligiblePlayers.map((participant) => ({

@@ -190,7 +190,9 @@ function handleChallengeAnswer(io, socket) {
       }
 
       if (actor.activeChallenge.type === 'riddle') {
-        if (typeof answer !== 'string' || answer.trim().length === 0 || answer.length > 200) {
+        const { evaluateRiddleAnswer, hasRiddleOptions } = require('../../utils/challengeRules');
+        const { options, answers } = actor.activeChallenge.data || {};
+        if (!hasRiddleOptions(options, answers) || !Number.isInteger(answer) || answer < 0 || answer >= options.length) {
           return socket.emit('error', { message: 'La respuesta de la adivinanza es inválida' });
         }
         const responses = Array.isArray(actor.activeChallenge.responses)
@@ -199,22 +201,22 @@ function handleChallengeAnswer(io, socket) {
         if (responses.some(response => response.playerId?.toString() === playerId.toString())) {
           return socket.emit('error', { message: 'Ya respondiste este desafío' });
         }
-        const { evaluateRiddleAnswer } = require('../../utils/challengeRules');
-        const isCorrect = evaluateRiddleAnswer(answer, actor.activeChallenge.data?.answers);
+        const selectedAnswer = options[answer];
+        const isCorrect = evaluateRiddleAnswer(selectedAnswer, answers);
         const points = getChallengePoints('riddle', { success: isCorrect, configuredPoints: actor.activeChallenge.points });
         actor.activeChallenge.responses = [
           ...responses,
-          { playerId, answer, success: isCorrect, points, submittedAt: new Date() }
+          { playerId, answer: selectedAnswer, success: isCorrect, points, submittedAt: new Date() }
         ];
         actor.activeChallenge.status = 'evaluating';
-        actor.activeChallenge.result = { answer, success: isCorrect, points };
+        actor.activeChallenge.result = { answer: selectedAnswer, success: isCorrect, points };
         const completed = await finishChallenge(io, actor, {
-          result: { answer, success: isCorrect, points },
+          result: { answer: selectedAnswer, success: isCorrect, points },
           publicResult: {
             playerId,
             playerName: actor.player.name,
             challengeId,
-            answer,
+            answer: selectedAnswer,
             success: isCorrect,
             points
           },
@@ -222,19 +224,19 @@ function handleChallengeAnswer(io, socket) {
           broadcastResult: false
         });
         if (!completed) return;
-        socket.emit('challenge-result', { playerId, challengeId, result: { answer, success: isCorrect, points } });
+        socket.emit('challenge-result', { playerId, challengeId, result: { answer: selectedAnswer, success: isCorrect, points } });
         io.to(roomCode).emit('challenge-result-public', {
           playerId,
           playerName: actor.player.name,
           challengeId,
           success: isCorrect,
-          result: { answer }
+          result: { answer: selectedAnswer }
         });
         io.to(roomCode).emit('riddle-result-public', {
           playerId,
           playerName: actor.player.name,
           challengeId,
-          answer,
+          answer: selectedAnswer,
           success: isCorrect,
           points
         });
@@ -271,6 +273,10 @@ function handleChallengeComplete(io, socket) {
       const { challengeId, type } = data;
       const roomCode = actor.room.code;
       const playerId = actor.playerId;
+
+      if (actor.activeChallenge.type === 'riddle') {
+        return socket.emit('error', { message: 'Selecciona una opción para responder la adivinanza' });
+      }
 
       if (actor.activeChallenge.type === 'group') {
         const points = getChallengePoints(type, { success: true, configuredPoints: actor.activeChallenge.points });

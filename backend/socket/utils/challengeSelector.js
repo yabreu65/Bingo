@@ -1,5 +1,6 @@
 const { CHALLENGE_POOLS, GAME_CONSTANTS } = require('../../constants');
 const logger = require('../../config/logger');
+const { hasRiddleOptions } = require('../../utils/challengeRules');
 
 /**
  * Mezcla un array aleatoriamente (Fisher-Yates shuffle)
@@ -108,7 +109,14 @@ function selectRandomChallenge(challengeType, availablePools) {
   }
 
   // Tomar el primer elemento del pool (ya está mezclado)
-  const selected = pool.shift();
+  let selected;
+  if (challengeType === GAME_CONSTANTS.CHALLENGE_TYPES.RIDDLE) {
+    const index = pool.findIndex(item => hasRiddleOptions(item.options, item.answers));
+    if (index < 0) return { challenge: null, updatedPools: availablePools };
+    [selected] = pool.splice(index, 1);
+  } else {
+    selected = pool.shift();
+  }
 
   // Para trivia, el selected es un objeto con question, options y correct
   if (challengeType === GAME_CONSTANTS.CHALLENGE_TYPES.TRIVIA) {
@@ -128,7 +136,10 @@ function selectRandomChallenge(challengeType, availablePools) {
       challenge: {
         prompt: selected.prompt,
         answers: selected.answers,
-        id: selected.id
+        options: shuffleArray(selected.options),
+        id: selected.id,
+        points: selected.points,
+        duration: selected.duration
       },
       updatedPools: availablePools
     };
@@ -255,6 +266,7 @@ function createChallengeData(challengeType, selectedPlayer, challenge) {
   else if (challengeType === GAME_CONSTANTS.CHALLENGE_TYPES.RIDDLE) {
     baseData.data = {
       prompt: challenge.prompt,
+      options: challenge.options,
       id: challenge.id
     };
     baseData.text = challenge.prompt;

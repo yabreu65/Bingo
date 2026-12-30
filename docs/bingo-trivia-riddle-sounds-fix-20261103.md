@@ -31,5 +31,11 @@ Contabo:
 - Rollback: omitir overlay feedback y recrear solo backend/frontend
   sobre imagenes dance-20261103, sin tocar MongoDB ni otros servicios.
 
+Actualización local de adivinanzas:
+- La persona selecciona una opción; el servidor valida su índice y publica el texto elegido y el resultado sin enviar las respuestas aceptadas antes de responder.
+- El organizador debe proporcionar al menos dos opciones distintas, con exactamente una respuesta aceptada. Las adivinanzas anteriores sin opciones se conservan y se señalan para edición, pero no se programan.
+- Un reto antiguo ya activo sin opciones muestra un aviso y termina por vencimiento, sin generar un resultado incorrecto.
+- Las opciones llegan a la TV en `activeChallenge.data.options`; `data.prompt` conserva la consigna. Los efectos siguen la política de audio y silencio existente.
+
 Pendiente: aceptacion con TV real y sonido real de los cuatro escenarios.
 Si efectos se encuentran silenciados en configuracion de la sala, no se oyen.

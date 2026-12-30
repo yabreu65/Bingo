@@ -286,7 +286,7 @@ describe('challenge and voting socket identity', () => {
     const game = {
       activeChallenge: {
         id: 'riddle-a', type: 'riddle', player: player._id,
-        data: { prompt: '¿Qué tiene hojas y no es árbol?', answers: ['libro'] },
+        data: { prompt: '¿Qué tiene hojas y no es árbol?', answers: ['libro'], options: ['árbol', 'libro', 'nube'] },
         responses: []
       },
       save: jest.fn().mockResolvedValue(undefined)
@@ -298,14 +298,14 @@ describe('challenge and voting socket identity', () => {
     const { io, emit } = makeIO();
 
     await handleChallengeAnswer(io, socket)({
-      roomCode: room.code, playerId: player._id, challengeId: 'riddle-a', answer: '¡LIBRO!'
+      roomCode: room.code, playerId: player._id, challengeId: 'riddle-a', answer: 1
     });
 
     expect(socket.emit).toHaveBeenCalledWith('challenge-result', expect.objectContaining({
       result: expect.objectContaining({ success: true, points: 30 })
     }));
     expect(emit).toHaveBeenCalledWith('challenge-result-public', expect.objectContaining({
-      result: { answer: '¡LIBRO!' }
+      result: { answer: 'libro' }
     }));
     expect(emit).not.toHaveBeenCalledWith('challenge-result-public', expect.objectContaining({
       result: expect.objectContaining({ success: true })
