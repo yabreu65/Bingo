@@ -1,6 +1,6 @@
 # Atomic guest admission (M6 T5)
 
-New rooms default to **51 total members: one organizer and 50 guests**. Digital and paper guests share those 50 places. TV sockets are not members. Existing explicitly stored `config.maxPlayers` values retain their total-member meaning; a historical limit of 50 still allows 49 guests, unless the organizer explicitly raises it to 51. No persistent data migration is executed automatically.
+New rooms default to **50 participants**, excluding the organizer. Digital and paper guests share those places; TV sockets are not members. Explicitly stored `config.maxPlayers` values represent participant capacity. No persistent data migration is executed automatically.
 
 ## Admission and recovery
 
@@ -12,6 +12,10 @@ New rooms default to **51 total members: one organizer and 50 guests**. Digital 
 The server stores only SHA-256 token hashes, with a partial unique `{room, admissionTokenHash}` index. Legacy players without this field are excluded. Guest capabilities are derived with a domain-separated HMAC keyed by the browser secret, bound to room and player; their existing authorization hashes remain in use. The admission token is **not** accepted as a host, TV or player action credential. Recovery refuses detached membership or a rotated player credential.
 
 The token is a bearer recovery secret. A different randomly generated key cannot access someone else's identity; deliberate theft of the exact key can recover that guest. localStorage has the same XSS exposure as the existing saved guest session. Use HTTPS, trusted same-origin scripts and a private browser profile. Do not clear storage to retry. Clearing site storage loses this recovery key; it must not silently match someone by name.
+
+## Digital card selection
+
+Room creation accepts `config.automaticCards` (boolean, default `false`); RoomSetup offers an unchecked opt-in. A player with a delivered card sends `cardNumber` to `POST /api/rooms/:code/select-card`. When the room allows it, a player without one may instead send `automatic: true`, with the same player capability. The server serializes allocation against manual and digital selection and chooses an available card from 1–200. If none remain it returns 409; a full room rejects new admission without changing existing cards. Repeating an automatic request returns the already assigned card and preserves marks. QR retries retain the entered name and admission key when a card is unavailable.
 
 ## Manual guest policy
 

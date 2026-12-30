@@ -43,11 +43,11 @@ const LandingPage = ({ onStartGame }) => {
 
           <h1 className="main-title">
             <span className="title-line-1">Bingo</span>
-            <span className="title-line-2">Navideño</span>
+            <span className="title-line-2">Bailable</span>
           </h1>
 
           <p className="subtitle">
-            La experiencia de bingo más divertida y festiva
+            Tema navideño: la experiencia de bingo más divertida y festiva
           </p>
 
           <div className="decorative-line">

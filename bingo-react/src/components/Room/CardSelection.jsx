@@ -8,19 +8,19 @@ const CardSelection = ({ roomData, onCardSelected }) => {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
-  const handleSelectCard = async (e) => {
+  const handleSelectCard = async (e, automatic = false) => {
     e.preventDefault();
     setError('');
 
     // Validaciones mejoradas
-    if (!selectedCard || selectedCard.trim() === '') {
+    if (!automatic && (!selectedCard || selectedCard.trim() === '')) {
       const errorMsg = 'Por favor ingresa un número de cartón';
       setError(errorMsg);
       toast.error(errorMsg);
       return;
     }
 
-    if (!/^\d+$/.test(selectedCard.trim())) {
+    if (!automatic && !/^\d+$/.test(selectedCard.trim())) {
       const errorMsg = 'Debes ingresar un número válido';
       setError(errorMsg);
       toast.error(errorMsg);
@@ -29,7 +29,7 @@ const CardSelection = ({ roomData, onCardSelected }) => {
 
     const cardNumber = Number(selectedCard);
 
-    if (cardNumber < 1 || cardNumber > 200) {
+    if (!automatic && (cardNumber < 1 || cardNumber > 200)) {
       const errorMsg = 'El número de cartón debe estar entre 1 y 200';
       setError(errorMsg);
       toast.error(errorMsg);
@@ -47,7 +47,7 @@ const CardSelection = ({ roomData, onCardSelected }) => {
         },
         body: JSON.stringify({
           playerId: roomData.playerId,
-          cardNumber: cardNumber,
+          ...(automatic ? { automatic: true } : { cardNumber }),
         }),
       });
 
@@ -64,7 +64,7 @@ const CardSelection = ({ roomData, onCardSelected }) => {
             onCardSelected({
               ...roomData,
               playerName: player?.name || roomData.playerName,
-              cardNumber: cardNumber,
+              cardNumber: data.cardNumber ?? cardNumber,
               bingoCard: data.bingoCard
             });
           });
@@ -127,6 +127,11 @@ const CardSelection = ({ roomData, onCardSelected }) => {
           >
             {loading ? 'Verificando...' : '🎲 Seleccionar Cartón'}
           </button>
+          {roomData.room?.config?.automaticCards && (
+            <button type="button" className="select-card-btn" disabled={loading} onClick={(e) => handleSelectCard(e, true)}>
+              Asignar cartón automáticamente
+            </button>
+          )}
         </form>
 
         <div className="card-info-box">

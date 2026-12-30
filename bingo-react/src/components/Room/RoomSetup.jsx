@@ -12,6 +12,7 @@ const RoomSetup = ({ onRoomReady }) => {
   const [roomName, setRoomName] = useState('');
   const [roomCode, setRoomCode] = useState('');
   const [playerName, setPlayerName] = useState('');
+  const [automaticCards, setAutomaticCards] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
 
@@ -59,6 +60,7 @@ const RoomSetup = ({ onRoomReady }) => {
         body: JSON.stringify({
           roomName: roomName.trim(),
           hostName: playerName.trim(),
+          config: { automaticCards },
         }),
       });
 
@@ -148,7 +150,7 @@ const RoomSetup = ({ onRoomReady }) => {
         onRoomReady({
           roomCode: data.room.code,
           playerId: data.player._id,
-          playerName: playerName.trim(),
+          playerName: data.player.name || playerName.trim(),
           isHost: false,
           playerCapability: data.playerCapability,
           cardNumber: data.player.cardNumber,
@@ -192,7 +194,7 @@ const RoomSetup = ({ onRoomReady }) => {
       <div className="room-setup">
         <div className="room-setup-container">
           <div className="christmas-header">
-            <h1>🎄 Bingo Navideño 🎅</h1>
+            <h1>🎄 Bingo Bailable 🎅</h1>
             <p>Modo Multijugador</p>
           </div>
 
@@ -271,6 +273,10 @@ const RoomSetup = ({ onRoomReady }) => {
               />
             </div>
 
+            <label>
+              <input type="checkbox" checked={automaticCards} onChange={(e) => setAutomaticCards(e.target.checked)} />
+              Permitir asignación automática de cartones
+            </label>
             {error && <div className="error-message">{error}</div>}
 
             <Button

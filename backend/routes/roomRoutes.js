@@ -317,9 +317,9 @@ router.get('/:code', generalApiLimiter, validateRequest(getRoomSchema), async (r
 // Seleccionar cartón
 router.post('/:code/select-card', selectCardLimiter, validateRequest(selectCardSchema), async (req, res) => {
   try {
-    const { playerId, cardNumber } = req.body;
+    const { playerId, cardNumber, automatic } = req.body;
 
-    if (!playerId || !cardNumber) {
+    if (!playerId || (!automatic && !cardNumber)) {
       return res.status(400).json({ error: 'PlayerId y cardNumber requeridos' });
     }
 
@@ -342,7 +342,7 @@ router.post('/:code/select-card', selectCardLimiter, validateRequest(selectCardS
     }
 
     // Check if card is already taken by another player in this room
-    const cardTaken = room.players.some(
+    const cardTaken = !automatic && room.players.some(
       player => player.cardNumber === cardNumber && player._id.toString() !== playerIdString
     );
 
@@ -353,9 +353,9 @@ router.post('/:code/select-card', selectCardLimiter, validateRequest(selectCardS
     }
 
     // Get the pre-generated card
-    const bingoCard = getCard(cardNumber);
+    const bingoCard = automatic ? null : getCard(cardNumber);
 
-    if (!bingoCard) {
+    if (!automatic && !bingoCard) {
       return res.status(500).json({ error: 'Error al obtener el cartón' });
     }
 
@@ -382,12 +382,12 @@ router.post('/:code/select-card', selectCardLimiter, validateRequest(selectCardS
       return res.status(403).json({ error: 'No se pueden cambiar cartones después de iniciar la partida' });
     }
 
-    const player = await selectGuestCard(room._id, playerFilter, cardNumber);
+    const player = await selectGuestCard(room._id, playerFilter, automatic ? null : cardNumber);
 
     res.json(stripGuestCapabilityHashes({
       success: true,
       bingoCard: player.bingoCard,
-      cardNumber
+      cardNumber: player.cardNumber
     }));
   } catch (error) {
     if (error instanceof AdmissionError) return res.status(error.status).json({ error: error.message });

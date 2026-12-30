@@ -12,6 +12,7 @@ const createRoomSchema = z.object({
       .regex(/^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s]+$/, 'El nombre solo puede contener letras, números y espacios'),
 
     config: z.object({
+      automaticCards: z.boolean().optional(),
       timeBetweenNumbers: z.number()
         .int('El tiempo debe ser un número entero')
         .min(5, 'El tiempo mínimo entre números es 5 segundos')
@@ -110,8 +111,9 @@ const selectCardSchema = z.object({
     cardNumber: z.number()
       .int('El número de cartón debe ser un entero')
       .min(1, 'El número de cartón mínimo es 1')
-      .max(200, 'El número de cartón máximo es 200')
-  })
+      .max(200, 'El número de cartón máximo es 200').optional(),
+    automatic: z.literal(true).optional()
+  }).refine(body => (body.cardNumber !== undefined) !== (body.automatic === true), 'Indica un cartón o asignación automática')
 });
 
 /**

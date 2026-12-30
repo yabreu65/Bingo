@@ -9,6 +9,7 @@ it('muestra la portada sin copos de nieve y conserva sus elementos principales',
   expect(container.querySelector('.snowflakes-container')).toBeNull();
   expect(container.querySelector('.snowflake')).toBeNull();
   expect(screen.getByText('Bingo')).toBeInTheDocument();
-  expect(screen.getByText('Navideño')).toBeInTheDocument();
+  expect(screen.getByText('Bailable')).toBeInTheDocument();
+  expect(screen.getByText(/Tema navideño/i)).toBeInTheDocument();
   expect(container.querySelector('.stars-container')).toBeTruthy();
 });

@@ -35,8 +35,8 @@ const RegistrationScreen = () => {
   return (
     <div className="registration-screen">
       <div className="registration-container">
-        <h1>🎄 Bingo Bailable Navideño 🎅</h1>
-        <p className="subtitle">¡Registra a todos los jugadores!</p>
+        <h1>🎄 Bingo Bailable 🎅</h1>
+        <p className="subtitle">Tema navideño · ¡Registra a todos los jugadores!</p>
 
         <div className="input-group">
           <input

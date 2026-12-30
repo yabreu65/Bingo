@@ -74,6 +74,7 @@ const roomSchema = new mongoose.Schema({
     gameModes: [{ type: String, enum: ['line', 'fourCorners', 'centralCross', 'full'] }],
     tieBreakEnabled: { type: Boolean, default: false },
     maxPlayers: { type: Number, default: 50 },
+    automaticCards: { type: Boolean, default: false },
     eventName: { type: String, trim: true, maxlength: 160, default: '' },
     resultVisibility: { type: String, enum: ['public', 'organizer'], default: 'public' },
     activePlaylist: { type: mongoose.Schema.Types.ObjectId, ref: 'Playlist', default: null },

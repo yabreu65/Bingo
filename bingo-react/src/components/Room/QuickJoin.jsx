@@ -8,6 +8,7 @@ import './QuickJoin.css';
 const QuickJoin = ({ roomCode, onJoinComplete }) => {
   const [playerName, setPlayerName] = useState('');
   const [cardNumber, setCardNumber] = useState('');
+  const [automatic, setAutomatic] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadingStep, setLoadingStep] = useState(''); // Para mostrar el paso actual
   const [error, setError] = useState('');
@@ -39,14 +40,21 @@ const QuickJoin = ({ roomCode, onJoinComplete }) => {
       return;
     }
 
-    if (!cardNumber || cardNumber.trim() === '') {
+    if (playerName.trim().length > 50 || !/^[a-zA-Z0-9áéíóúÁÉÍÓÚñÑ\s]+$/.test(playerName.trim())) {
+      const errorMsg = playerName.trim().length > 50 ? 'El nombre no puede exceder 50 caracteres' : 'El nombre solo puede contener letras, números y espacios';
+      setError(errorMsg);
+      toast.error(errorMsg);
+      return;
+    }
+
+    if (!automatic && (!cardNumber || cardNumber.trim() === '')) {
       const errorMsg = 'Por favor ingresa un número de cartón';
       setError(errorMsg);
       toast.error(errorMsg);
       return;
     }
 
-    if (!/^\d+$/.test(cardNumber.trim())) {
+    if (!automatic && !/^\d+$/.test(cardNumber.trim())) {
       const errorMsg = 'El número de cartón debe estar entre 1 y 200';
       setError(errorMsg);
       toast.error(errorMsg);
@@ -54,7 +62,7 @@ const QuickJoin = ({ roomCode, onJoinComplete }) => {
     }
     const cardNum = Number(cardNumber);
 
-    if (isNaN(cardNum) || cardNum < 1 || cardNum > 200) {
+    if (!automatic && (isNaN(cardNum) || cardNum < 1 || cardNum > 200)) {
       const errorMsg = 'El número de cartón debe estar entre 1 y 200';
       setError(errorMsg);
       toast.error(errorMsg);
@@ -105,6 +113,11 @@ const QuickJoin = ({ roomCode, onJoinComplete }) => {
         return;
       }
 
+      if (automatic && joinData.room.config?.automaticCards !== true) {
+        setError('La asignación automática no está habilitada. Ingresa el número de tu cartón.');
+        return;
+      }
+
       // Paso 2: Seleccionar cartón
       setLoadingStep('Seleccionando cartón...');
       const cardResponse = await fetch(`${API_URL}/api/rooms/${normalizedRoomCode}/select-card`, {
@@ -115,7 +128,7 @@ const QuickJoin = ({ roomCode, onJoinComplete }) => {
         },
         body: JSON.stringify({
           playerId: joinData.player._id,
-          cardNumber: cardNum,
+          ...(automatic ? { automatic: true } : { cardNumber: cardNum }),
         }),
       });
 
@@ -133,25 +146,17 @@ const QuickJoin = ({ roomCode, onJoinComplete }) => {
         return;
       }
 
-      // Éxito: notificar al componente padre
-      setLoadingStep('¡Listo! Ingresando al juego...');
-      // NO usar toast aquí para evitar error insertBefore durante la transición
-
-      // Delay para dispositivos lentos y requestAnimationFrame para transición suave
-      setTimeout(() => {
-        requestAnimationFrame(() => {
-          onJoinComplete({
-            roomCode: joinData.room.code,
-            playerId: joinData.player._id,
-            playerName: playerName.trim(),
-            isHost: false,
-            playerCapability: joinData.playerCapability,
-            room: joinData.room,
-            cardNumber: cardNum,
-            bingoCard: cardData.bingoCard
-          });
-        });
-      }, 300);
+      // Entregar el cartón sin depender de temporizadores o frames de una pestaña oculta.
+      onJoinComplete({
+        roomCode: joinData.room.code,
+        playerId: joinData.player._id,
+        playerName: joinData.player.name || playerName.trim(),
+        isHost: false,
+        playerCapability: joinData.playerCapability,
+        room: joinData.room,
+        cardNumber: cardData.cardNumber ?? cardNum,
+        bingoCard: cardData.bingoCard
+      });
 
     } catch (err) {
       console.error('Error in quick join:', err);
@@ -170,7 +175,7 @@ const QuickJoin = ({ roomCode, onJoinComplete }) => {
     <div className="quick-join-container">
       <div className="quick-join-card">
         <div className="quick-join-header">
-          <h1 className="christmas-title">🎄 Bingo Navideño 🎅</h1>
+          <h1 className="christmas-title">🎄 Bingo Bailable 🎅</h1>
           <p className="quick-join-subtitle">Únete rápidamente a la sala</p>
         </div>
 
@@ -203,9 +208,13 @@ const QuickJoin = ({ roomCode, onJoinComplete }) => {
               placeholder="Ej: 42"
               min="1"
               max="200"
-              disabled={loading}
+              disabled={loading || automatic}
             />
           </div>
+          <label>
+            <input type="checkbox" checked={automatic} disabled={loading} onChange={(e) => setAutomatic(e.target.checked)} />
+            Solicitar asignación automática (si la sala lo permite)
+          </label>
 
           {error && <div className="error-message">{error}</div>}
 

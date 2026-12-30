@@ -93,17 +93,26 @@ async function admitManual(roomId, playerName, cardNumber) {
   });
 }
 
-async function selectGuestCard(roomId, playerFilter, cardNumber) {
+async function selectGuestCard(roomId, playerFilter, requestedCardNumber) {
   return transaction(async session => {
+    let cardNumber = requestedCardNumber;
     // Both manual and digital card allocation write Room, serializing their
     // snapshots before reading Player. No process-local mutex is relied on.
     const room = await Room.findOneAndUpdate({
       _id: roomId, isActive: true, gameState: 'waiting',
-      players: playerFilter._id, reservedCards: { $ne: cardNumber }
+      players: playerFilter._id, ...(cardNumber == null ? {} : { reservedCards: { $ne: cardNumber } })
     }, { $inc: { __v: 1 }, $set: { lastActivity: new Date() } }, { new: true, session });
     if (!room) throw new AdmissionError(409, 'El cartón no está disponible o la partida ya comenzó');
     const existing = await Player.findOne(playerFilter).session(session);
     if (!existing) throw new AdmissionError(403, 'No tienes permisos para modificar este cartón');
+    if (cardNumber == null) {
+      if (room.config?.automaticCards !== true) throw new AdmissionError(403, 'La asignación automática no está habilitada');
+      if (existing.cardNumber) return existing;
+      const occupied = await Player.find({ room: roomId, cardNumber: { $type: 'number' } }).select('cardNumber').session(session).lean();
+      const unavailable = new Set([...room.reservedCards, ...occupied.map(player => player.cardNumber)]);
+      cardNumber = Array.from({ length: 200 }, (_, i) => i + 1).find(number => !unavailable.has(number));
+      if (!cardNumber) throw new AdmissionError(409, 'No quedan cartones disponibles');
+    }
     // Repeating selection must not reset previously persisted marks.
     if (existing.cardNumber === cardNumber) return existing;
     const other = await Player.exists({ room: roomId, cardNumber, _id: { $ne: existing._id } }).session(session);
