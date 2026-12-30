@@ -50,7 +50,7 @@ const GameScreen = () => {
     <div className="game-screen">
       {/* Header */}
       <div className="game-header">
-        <h1>🎄 Bingo Bailable Navideño 🎅</h1>
+        <h1>🎄 Bingo Bailable 🎅</h1>
       </div>
 
       {/* Controles */}

@@ -1299,28 +1299,6 @@ async function main() {
     assert.equal(await playerAPage.locator('.voting-modal-content button').count(), 10);
     assert.equal(await playerBPage.locator('.voting-modal-content button').count(), 10);
 
-    const castBrowserVotes = async (page) => {
-      const buttons = page.locator('.voting-modal-content button');
-      await buttons.nth(4).click({ force: true });
-      await buttons.nth(9).click({ force: true });
-      await waitForBody(page, /Has votado por todos/, 5000);
-    };
-    // Keep the browser actions sequential here. The backend accepts concurrent
-    // voters, but sequential UI actions make the persisted identity/count
-    // assertions deterministic and leave the concurrency coverage to the
-    // atomic backend handlers.
-    await castBrowserVotes(playerAPage);
-    await castBrowserVotes(playerBPage);
-    const votedGame = await waitForMongoDocument(
-      () => Game.findById(currentGameId),
-      (game) => game.tieBreakVotes?.length === 4 &&
-        new Set(game.tieBreakVotes.map((vote) => vote.voterId.toString())).size === 2,
-      'votes from both browser sessions',
-      10000
-    );
-    assert.equal(votedGame.tieBreakVotes.filter((vote) => vote.voterId.toString() === playerASession.playerId.toString()).length, 2);
-    assert.equal(votedGame.tieBreakVotes.filter((vote) => vote.voterId.toString() === playerBSession.playerId.toString()).length, 2);
-
     await playerBContext.close();
     await waitForMongoDocument(
       () => Player.findById(playerBSession.playerId),
@@ -1342,9 +1320,14 @@ async function main() {
     const spoofResponse = await spoofError;
     assert.match(String(spoofResponse?.message), /permisos/i);
     const unmodifiedGame = await Game.findById(currentGameId);
-    assert.equal(unmodifiedGame.tieBreakVotes?.length || 0, 4);
+    assert.equal(unmodifiedGame.tieBreakVotes?.length || 0, 0);
     spoofSocket.disconnect();
     spoofSocket = null;
+    await waitForMongoDocument(
+      () => Player.findById(playerBSession.playerId),
+      (player) => player.isConnected === false,
+      'identity probe disconnect before player B restores'
+    );
 
     playerBContext = await browser.newContext();
     contexts.push(playerBContext);
@@ -1360,6 +1343,26 @@ async function main() {
       value.roomCode === roomCode && value.playerId === savedPlayerBSession.playerId &&
       value.playerCapability === savedPlayerBSession.playerCapability
     );
+    assert.equal(await playerBPage.locator('.voting-modal-content button').count(), 10);
+
+    const castBrowserVotes = async (page) => {
+      const buttons = page.locator('.voting-modal-content button');
+      await buttons.nth(4).click({ force: true });
+      await buttons.nth(9).click({ force: true });
+      await waitForBody(page, /Has votado por todos/, 5000);
+    };
+    // Sequential UI actions keep the persisted identity/count assertions deterministic.
+    await castBrowserVotes(playerAPage);
+    await castBrowserVotes(playerBPage);
+    const votedGame = await waitForMongoDocument(
+      () => Game.findById(currentGameId),
+      (game) => game.tieBreakVotes?.length === 4 &&
+        new Set(game.tieBreakVotes.map((vote) => vote.voterId.toString())).size === 2,
+      'votes from both browser sessions',
+      10000
+    );
+    assert.equal(votedGame.tieBreakVotes.filter((vote) => vote.voterId.toString() === playerASession.playerId.toString()).length, 2);
+    assert.equal(votedGame.tieBreakVotes.filter((vote) => vote.voterId.toString() === playerBSession.playerId.toString()).length, 2);
     console.log('  both browser sessions voted and a spoofed voter identity was rejected');
 
     console.log('E2E 9/10: tie-break results and persisted winner transition');

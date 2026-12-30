@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useState, useEffect, useRef, useCallback } from 'react';
 import { Toaster } from 'react-hot-toast';
 import toast from 'react-hot-toast';
 import { useGame } from './context/useGame';
@@ -33,19 +33,41 @@ const LoadingScreen = () => (
 
 function App() {
   const { gameState } = useGame();
-  const { socket } = useSocket();
+  const { socket, leaveRoom } = useSocket();
   const [showLanding, setShowLanding] = useState(true);
   const [mode, setMode] = useState(null); // 'single' or 'multi'
   const [roomData, setRoomData] = useState(null);
   const [tvCapability, setTvCapability] = useState(null);
   const [tvSessionToken, setTvSessionToken] = useState(null);
   const [tvAuthorizationError, setTvAuthorizationError] = useState(null);
+  const [tvAuthorizationRetry, setTvAuthorizationRetry] = useState(0);
   const tvAuthorizationRequests = useRef(new Set());
+  const tvRevoked = useRef(false);
   const [cardSelected, setCardSelected] = useState(false);
   const [inWaitingRoom, setInWaitingRoom] = useState(false);
   const [isReconnecting, setIsReconnecting] = useState(true);
+  const [recoveryError, setRecoveryError] = useState(false);
+  const [recoveryAttempt, setRecoveryAttempt] = useState(0);
   const [showReconnectPrompt, setShowReconnectPrompt] = useState(false);
   const [savedSessionData, setSavedSessionData] = useState(null);
+  const currentSession = useRef({ roomData, leaveRoom });
+  currentSession.current = { roomData, leaveRoom };
+
+  const handleSessionInvalid = useCallback(({ roomCode, playerId }) => {
+    const current = currentSession.current;
+    if (current.roomData?.roomCode !== roomCode || current.roomData.playerId !== playerId) return;
+    try {
+      const stored = JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null');
+      if (Boolean(stored?.isHost) === Boolean(current.roomData.isHost) && stored?.roomCode === roomCode && stored.playerId === playerId) localStorage.removeItem(STORAGE_KEY);
+    } catch { /* Do not erase a session we cannot identify. */ }
+    current.leaveRoom?.();
+    setRoomData(null);
+    setMode(null);
+    setCardSelected(false);
+    setInWaitingRoom(false);
+    setShowLanding(true);
+    toast.error('La sesión ya no es válida. Volvé a unirte a la sala.');
+  }, []);
 
   const entryRoute = resolveEntryRoute(window.location);
   const tvRoomCode = entryRoute.type === 'tv' ? entryRoute.roomCode : null;
@@ -59,7 +81,7 @@ function App() {
   }, [tvRoomCode]);
 
   useEffect(() => {
-    if (!tvRoomCode || tvCapability) return undefined;
+    if (!tvRoomCode || tvCapability || tvRevoked.current) return undefined;
 
     const normalizedRoomCode = tvRoomCode.toUpperCase();
     const storageKey = `bingo-tv-session:${normalizedRoomCode}`;
@@ -69,6 +91,25 @@ function App() {
     if (tvAuthorizationRequests.current.has(requestKey)) return undefined;
     tvAuthorizationRequests.current.add(requestKey);
     let renewalTimer;
+    let cancelled = false;
+    const failAuthorization = (error) => {
+      if (cancelled || tvRevoked.current) return;
+      if (error.definitive) {
+        tvRevoked.current = true;
+        sessionStorage.removeItem(storageKey);
+        setTvSessionToken(null);
+      }
+      tvAuthorizationRequests.current.delete(requestKey);
+      setTvAuthorizationError(error.definitive
+        ? 'La autorización temporal de esta TV expiró o fue revocada. Generá un nuevo enlace desde el organizador.'
+        : error.message || 'No se pudo autorizar esta TV');
+    };
+    const requireSuccess = (response, data, fallback) => {
+      if (response.ok) return;
+      const error = new Error(data.error || fallback);
+      error.definitive = [401, 403, 404].includes(response.status);
+      throw error;
+    };
 
     const saveSession = (token, expiresAt) => {
       setTvSessionToken(token);
@@ -84,11 +125,14 @@ function App() {
             headers: { 'x-tv-session-token': token }
           });
           const data = await response.json();
-          if (!response.ok || !data.tvSessionToken && !data.expiresAt) throw new Error(data.error || 'Sesión de TV no renovable');
+          if (cancelled) return;
+          requireSuccess(response, data, 'Sesión de TV no renovable');
+          if (!data.expiresAt) throw new Error('Sesión de TV no renovable');
+          if (tvRevoked.current) return;
           saveSession(token, data.expiresAt);
           scheduleRenewal(token, data.expiresAt);
         } catch (error) {
-          setTvAuthorizationError(error.message || 'La sesión temporal de TV expiró');
+          failAuthorization(error);
         }
       }, delay);
     };
@@ -104,7 +148,8 @@ function App() {
             body: JSON.stringify({ token: tvToken })
           });
           const data = await response.json();
-          if (!response.ok) throw new Error(data.error || 'El enlace temporal de TV no es válido');
+          if (cancelled || tvRevoked.current) return;
+          requireSuccess(response, data, 'El enlace temporal de TV no es válido');
           token = data.tvSessionToken;
           expiresAt = data.expiresAt;
           window.history.replaceState({}, document.title, `/tv/${encodeURIComponent(normalizedRoomCode)}`);
@@ -118,22 +163,40 @@ function App() {
             headers: { 'x-tv-session-token': token }
           });
           const data = await response.json();
-          if (!response.ok) throw new Error(data.error || 'La sesión temporal de TV expiró o fue revocada');
+          if (cancelled || tvRevoked.current) return;
+          requireSuccess(response, data, 'La sesión temporal de TV expiró o fue revocada');
           expiresAt = data.expiresAt;
         }
+        if (tvRevoked.current) return;
         saveSession(token, expiresAt);
+        setTvAuthorizationError(null);
         scheduleRenewal(token, expiresAt);
       } catch (error) {
-        tvAuthorizationRequests.current.delete(requestKey);
-        setTvAuthorizationError(error.message || 'No se pudo autorizar esta TV');
+        failAuthorization(error);
       }
     };
 
-    claimOrRestore();
+    // Defer the initial request so StrictMode's setup/cleanup probe cannot
+    // consume a one-use claim before the real effect has started.
+    Promise.resolve().then(() => { if (!cancelled) claimOrRestore(); });
     return () => {
+      cancelled = true;
+      tvAuthorizationRequests.current.delete(requestKey);
       window.clearTimeout(renewalTimer);
     };
-  }, [tvRoomCode, tvToken, tvCapability]);
+  }, [tvRoomCode, tvToken, tvCapability, tvAuthorizationRetry]);
+
+  useEffect(() => {
+    if (!socket || !tvRoomCode) return undefined;
+    const handleRevoked = () => {
+      tvRevoked.current = true;
+      sessionStorage.removeItem(`bingo-tv-session:${tvRoomCode.toUpperCase()}`);
+      setTvSessionToken(null);
+      setTvAuthorizationError('La autorización temporal de esta TV fue revocada. Generá un nuevo enlace desde el organizador.');
+    };
+    socket.on('tv-authorization-revoked', handleRevoked);
+    return () => socket.off('tv-authorization-revoked', handleRevoked);
+  }, [socket, tvRoomCode]);
 
   // Listener global para cierre de sala
   useEffect(() => {
@@ -206,6 +269,7 @@ function App() {
 
         // Verificar si tenemos un cartón guardado COMPLETO (con matrix)
         let hasCard = Boolean(session.bingoCard?.matrix && session.cardNumber);
+        const hadCompleteCard = hasCard;
 
         // Si tiene cardNumber pero NO tiene bingoCard.matrix, intentar recuperar del backend
         if (session.cardNumber && !session.bingoCard?.matrix && !session.isHost) {
@@ -219,31 +283,48 @@ function App() {
               const playerData = await playerResponse.json();
               if (playerData.player?.bingoCard?.matrix) {
                 console.log('✅ Card recovered from backend');
-                session.bingoCard = playerData.player.bingoCard;
+                session.bingoCard = {
+                  ...playerData.player.bingoCard,
+                  markedCells: session.bingoCard?.markedCells ?? playerData.player.bingoCard.markedCells
+                };
                 session.cardNumber = playerData.player.cardNumber;
                 hasCard = Boolean(session.bingoCard?.matrix && session.cardNumber);
                 // Actualizar localStorage con los datos recuperados
                 localStorage.setItem(STORAGE_KEY, JSON.stringify(session));
               } else {
-                console.error('❌ Player has no card in backend, cleaning session');
-                localStorage.removeItem(STORAGE_KEY);
-                setIsReconnecting(false);
-                toast.error('No se pudo recuperar tu cartón, por favor vuelve a seleccionarlo');
-                return;
+                throw new Error('El servidor no devolvió el cartón');
               }
-            } else {
-              console.error('❌ Could not fetch player from backend, cleaning session');
+            } else if ([401, 403, 404].includes(playerResponse.status)) {
               localStorage.removeItem(STORAGE_KEY);
               setIsReconnecting(false);
-              toast.error('Sesión corrupta, por favor vuelve a seleccionar tu cartón');
+              toast.error('La sesión ya no es válida. Volvé a unirte a la sala.');
               return;
+            } else {
+              throw new Error('No se pudo recuperar el cartón');
             }
           } catch (err) {
             console.error('Error recovering card:', err);
-            localStorage.removeItem(STORAGE_KEY);
+            setRecoveryError(true);
             setIsReconnecting(false);
-            toast.error('Error al recuperar tu cartón, por favor vuelve a seleccionarlo');
             return;
+          }
+        }
+
+        // A complete local card can be displayed offline, but an explicit
+        // authorization rejection must not silently restore a revoked guest.
+        if (hadCompleteCard && !session.isHost) {
+          try {
+            const response = await fetch(`${API_URL}/api/players/${session.playerId}`, {
+              headers: { 'x-player-capability': session.playerCapability }
+            });
+            if ([401, 403, 404].includes(response.status)) {
+              localStorage.removeItem(STORAGE_KEY);
+              setIsReconnecting(false);
+              toast.error('La sesión ya no es válida. Volvé a unirte a la sala.');
+              return;
+            }
+          } catch (err) {
+            console.error('Error verifying player session:', err);
           }
         }
 
@@ -301,7 +382,7 @@ function App() {
     };
 
     loadSavedSession();
-  }, [tvRoomCode, quickJoinRoomCode]);
+  }, [tvRoomCode, quickJoinRoomCode, recoveryAttempt]);
 
   // Guardar sesión cuando cambia roomData
   useEffect(() => {
@@ -395,12 +476,32 @@ function App() {
     setShowLanding(true);
   };
 
+  const handleLocalExit = () => {
+    if (!window.confirm('¿Salir de este dispositivo? Se borrará la sesión local; la sala y el cartón seguirán en el servidor.')) return;
+    leaveRoom?.();
+    localStorage.removeItem(STORAGE_KEY);
+    setRoomData(null);
+    setMode(null);
+    setCardSelected(false);
+    setInWaitingRoom(false);
+    setShowLanding(true);
+    if (quickJoinRoomCode) window.history.replaceState({}, '', '/');
+  };
+
+  if (recoveryError) {
+    return <div className="app" role="alert">
+      <p>No se pudo recuperar el cartón. La sesión permanece guardada en este dispositivo.</p>
+      <button onClick={() => { setRecoveryError(false); setIsReconnecting(true); setRecoveryAttempt(value => value + 1); }}>Reintentar</button>
+    </div>;
+  }
+
   // Vista de TV - Pantalla para mostrar en televisor
   // URL de ejemplo: http://192.168.1.39:5173/tv/ABC123
   if (tvRoomCode) {
     return (
       <div className="app">
         <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
+        {tvAuthorizationError && !tvRevoked.current && <button onClick={() => { setTvAuthorizationError(null); setTvAuthorizationRetry(value => value + 1); }}>Reintentar autorización</button>}
         <Suspense fallback={<LoadingScreen />}>
           <TVDisplay
             roomCode={tvRoomCode.toUpperCase()}
@@ -464,7 +565,7 @@ function App() {
       <div className="app">
         <div className="reconnect-prompt-screen">
           <div className="reconnect-prompt-container">
-            <h1 className="christmas-title">🎄 Bingo Navideño 🎅</h1>
+            <h1 className="christmas-title">🎄 Bingo Bailable 🎅</h1>
             <div className="reconnect-content">
               <div className="info-icon">👋</div>
               <h2>¡Bienvenido de nuevo!</h2>
@@ -522,7 +623,7 @@ function App() {
         <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
         <div className="mode-selection-screen">
           <div className="mode-selection-container">
-            <h1 className="christmas-title">🎄 Bingo Navideño 🎅</h1>
+            <h1 className="christmas-title">🎄 Bingo Bailable 🎅</h1>
             <p className="subtitle">Selecciona el modo de juego</p>
 
             <div className="mode-buttons">
@@ -569,6 +670,7 @@ function App() {
         <div className="app">
           <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
             <Suspense fallback={<LoadingScreen />}>
+            <button onClick={handleLocalExit}>Salir de este dispositivo</button>
             <CardSelection roomData={roomData} onCardSelected={handleCardSelected} />
           </Suspense>
         </div>
@@ -582,7 +684,8 @@ function App() {
           <div className="app">
             <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
                 <Suspense fallback={<LoadingScreen />}>
-              <OrganizerDashboard roomData={roomData} />
+              <button onClick={handleLocalExit}>Salir de este dispositivo</button>
+              <OrganizerDashboard roomData={roomData} onSessionInvalid={handleSessionInvalid} />
             </Suspense>
           </div>
         );
@@ -591,7 +694,8 @@ function App() {
           <div className="app">
             <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
                 <Suspense fallback={<LoadingScreen />}>
-              <PlayerCardView roomData={roomData} />
+              <button onClick={handleLocalExit}>Salir de este dispositivo</button>
+              <PlayerCardView roomData={roomData} onSessionInvalid={handleSessionInvalid} />
             </Suspense>
           </div>
         );

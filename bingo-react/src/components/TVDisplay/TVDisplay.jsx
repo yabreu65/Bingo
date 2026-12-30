@@ -75,6 +75,10 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
   const donkeyAudioRef = useRef(null); // Ref para sonido de burro
   const handledOutcomeKeysRef = useRef(new Set());
   const musicVolumeBeforeEffectRef = useRef(null);
+  const effectsMutedRef = useRef(effectsMuted);
+  effectsMutedRef.current = effectsMuted;
+  const playlistLengthRef = useRef(playlist.length);
+  playlistLengthRef.current = playlist.length;
   const currentSong = playlist[currentSongIndex];
   const multimediaPolicy = useMemo(
     () => roomInfo ? resolveMultimediaPolicy(roomInfo.config) : null,
@@ -202,14 +206,14 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
     if (typeof isCorrect !== 'boolean') return;
     const key = [
       kind,
-      data?.challengeId || activeChallenge?.challengeId || '',
+      data?.challengeId || currentChallengeRef.current?.challengeId || '',
       data?.playerId || '',
       String(data?.answer ?? data?.result?.answer ?? '')
     ].join(':');
     if (handledOutcomeKeysRef.current.has(key)) return;
     if (handledOutcomeKeysRef.current.size > 100) handledOutcomeKeysRef.current.clear();
     handledOutcomeKeysRef.current.add(key);
-    if (effectsMuted) return;
+    if (effectsMutedRef.current) return;
 
     const sound = isCorrect ? applauseAudioRef.current : donkeyAudioRef.current;
     const other = isCorrect ? donkeyAudioRef.current : applauseAudioRef.current;
@@ -227,7 +231,7 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
       console.warn('La TV no pudo reproducir el efecto del reto:', error);
       restoreMusicVolumeAfterEffect();
     });
-  }, [activeChallenge?.challengeId, effectsMuted, restoreMusicVolumeAfterEffect]);
+  }, [restoreMusicVolumeAfterEffect]);
 
   const displayAnswerResult = useCallback((kind, data, correct) => {
     if (typeof correct !== 'boolean') return;
@@ -361,7 +365,8 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
       playOutcomeSound('trivia', data, data.isCorrect);
     };
     const handleTriviaResult = (data) => {
-      const challengePlayerId = activeChallenge?.player?.id || activeChallenge?.player?._id || activeChallenge?.player?.playerId;
+      const player = currentChallengeRef.current?.player;
+      const challengePlayerId = player?.id || player?._id || player?.playerId;
       if (!challengePlayerId || data?.playerId?.toString() !== challengePlayerId.toString()) return;
       setTriviaAnswer(data);
       setManualPlayerResults(prev => ({ ...prev, [data.playerId]: data }));
@@ -434,13 +439,13 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
     };
      const handleMusicSongChange = (data) => {
       if (data.songId && videoPlayerRef.current) {
-        const songIndex = (data.songId - 1) % playlist.length;
+        const songIndex = (data.songId - 1) % playlistLengthRef.current;
         setCurrentSongIndex(songIndex);
       }
     };
 
     const handleMusicSync = (data) => {
-      console.log('🎵 Music sync received - isPlaying:', data.isPlaying, 'gameState:', gameState, 'challengeActive:', isChallengeActiveRef.current);
+      console.log('🎵 Music sync received - isPlaying:', data.isPlaying, 'gameState:', gameStateRef.current, 'challengeActive:', isChallengeActiveRef.current);
 
       // Solo bloquear si hay un challenge ACTIVO
       if (isChallengeActiveRef.current) {
@@ -502,7 +507,7 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
     const handleTvAuthorizationRevoked = () => {
       setTvConnectionError('La autorización temporal de esta TV fue revocada. Generá un nuevo enlace desde el organizador.');
     };
-    joinTVRoom();
+    if (socket.connected) joinTVRoom();
     socket.on('connect', joinTVRoom);
     socket.on('tv-authorization-revoked', handleTvAuthorizationRevoked);
 
@@ -523,10 +528,11 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
     socket.on('music-song-change', handleMusicSongChange);
     socket.on('music-sync', handleMusicSync);
     socket.on('cartonazo-winner', handleCartonazoWinner);
-    socket.on('game-finished', (data) => {
+    const handleGameFinished = (data) => {
       setBingoWinner(data);
       setTimeout(() => setBingoWinner(null), 15000);
-    });
+    };
+    socket.on('game-finished', handleGameFinished);
 
     // Tie-break events
     socket.on('tiebreak-started', handleTiebreakStarted);
@@ -558,7 +564,7 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
       socket.off('music-song-change', handleMusicSongChange);
       socket.off('music-sync', handleMusicSync);
       socket.off('cartonazo-winner', handleCartonazoWinner);
-      socket.off('game-finished');
+      socket.off('game-finished', handleGameFinished);
       socket.off('tiebreak-started', handleTiebreakStarted);
       socket.off('tiebreak-ready-for-performer', handleTiebreakReadyForPerformer);
       socket.off('tiebreak-performance-started', handleTiebreakPerformanceStarted);
@@ -567,7 +573,7 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
       socket.off('tiebreak-voting-progress', handleTiebreakVotingProgress);
       socket.off('tiebreak-results', handleTiebreakResults);
     };
-  }, [socket, roomCode, tvCapability, tvSessionToken, activeChallenge, gameState, playlist.length, effectsMuted, playOutcomeSound, displayAnswerResult]); // Los handlers respetan la configuración actual de sonido
+  }, [socket, roomCode, tvCapability, tvSessionToken, playOutcomeSound, displayAnswerResult]);
 
   // Manejar cuando termina una canción
   const handleVideoEnded = () => {

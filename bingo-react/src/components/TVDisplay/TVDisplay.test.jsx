@@ -7,6 +7,71 @@ const state = vi.hoisted(() => ({ handlers: {}, playlist: [], socket: {
 vi.mock('../../context/useSocket', () => ({ useSocket: () => ({ socket: state.socket }) }));
 vi.mock('../../config/musicPlaylists', () => ({ shufflePlaylist: () => state.playlist }));
 afterEach(() => { state.playlist = []; vi.unstubAllEnvs(); vi.unstubAllGlobals(); });
+it('keeps subscriptions stable across visual changes and rejoins after reconnect without removing other listeners', () => {
+  state.socket.emit.mockClear();
+  state.socket.on.mockClear();
+  state.socket.off.mockClear();
+  state.socket.connected = true;
+  state.socket.on.mockImplementation((name, handler) => { state.handlers[name] = handler; });
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  try {
+    const { unmount } = render(<TVDisplay roomCode="STABLE" tvCapability={'x'.repeat(43)} />);
+    const joins = () => state.socket.emit.mock.calls.filter(([event]) => event === 'join-room');
+    const initialOn = state.socket.on.mock.calls.length;
+    expect(joins()).toHaveLength(1);
+    act(() => state.handlers['room-info']({ code: 'STABLE', players: [], config: { eventMode: 'LOCAL', challengeEffectsMuted: true } }));
+    act(() => state.handlers['game-state-changed']({ state: 'playing' }));
+    act(() => state.handlers['challenge-triggered']({ type: 'trivia', challengeId: 't', player: { id: 'p', name: 'Ana' }, data: { question: 'Pregunta', options: ['A', 'B'] } }));
+    act(() => state.handlers['trivia-result-public']({ challengeId: 't', playerId: 'p', answer: 0, isCorrect: true }));
+    expect(screen.getByTestId('tv-answer-result')).toHaveTextContent('✅ ¡CORRECTO!');
+    expect(joins()).toHaveLength(1);
+    expect(state.socket.on).toHaveBeenCalledTimes(initialOn);
+    act(() => state.handlers.connect());
+    expect(joins()).toHaveLength(2);
+    unmount();
+    expect(state.socket.off).toHaveBeenCalledWith('game-finished', expect.any(Function));
+    expect(state.socket.off).not.toHaveBeenCalledWith('game-finished');
+  } finally {
+    pause.mockRestore(); play.mockRestore();
+  }
+});
+
+it('waits for a connection and joins again only when authorization changes', () => {
+  state.socket.emit.mockClear();
+  state.socket.connected = false;
+  state.socket.on.mockImplementation((name, handler) => { state.handlers[name] = handler; });
+  try {
+    const { rerender } = render(<TVDisplay roomCode="WAIT" tvCapability={'x'.repeat(43)} />);
+    const joins = () => state.socket.emit.mock.calls.filter(([event]) => event === 'join-room');
+    expect(joins()).toHaveLength(0);
+    state.socket.connected = true;
+    act(() => state.handlers.connect());
+    expect(joins()).toHaveLength(1);
+    rerender(<TVDisplay roomCode="WAIT" tvSessionToken={'s'.repeat(43)} />);
+    expect(joins()).toHaveLength(2);
+    expect(joins()[1][1]).toMatchObject({ tvSessionToken: 's'.repeat(43) });
+  } finally { state.socket.connected = true; }
+});
+
+it('shows riddle labels as a noninteractive list without revealing the correct option', () => {
+  state.socket.on.mockImplementation((name, handler) => { state.handlers[name] = handler; });
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  try {
+    render(<TVDisplay roomCode="RIDDLE" tvCapability={'x'.repeat(43)} />);
+    act(() => state.handlers['challenge-triggered']({ type: 'riddle', challengeId: 'r', data: {
+      prompt: '¿Qué es?', options: ['Un reloj', 'Un libro', 'Una mesa']
+    } }));
+    const list = screen.getByRole('list', { name: 'Opciones de adivinanza' });
+    expect(list.querySelectorAll('li')).toHaveLength(3);
+    expect(list).toHaveTextContent('Un reloj');
+    expect(list).toHaveTextContent('Un libro');
+    expect(list).toHaveTextContent('Una mesa');
+    expect(list.querySelector('button,input')).toBeNull();
+    expect(list).not.toHaveTextContent(/correct/i);
+  } finally { pause.mockRestore(); }
+});
+
 it('loads before room policy and blocks production LOCAL_TV without any media request or fallback', () => {
   vi.stubEnv('PROD', true);
   const fetch = vi.fn();

@@ -535,6 +535,40 @@
   .pf-player-surface *, .pf-player-surface *::before, .pf-player-surface *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
+/* Keep the claim bar in its own layout row, never over the card. */
+.pf-player-surface.player-game-layout {
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+}
+.player-game-scroll {
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 auto;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--pf-space-4);
+}
+.player-game-scroll > * { flex-shrink: 0; margin-bottom: 0; }
+.bingo-claim-options {
+  width: min(100%, 720px);
+  max-height: 35dvh;
+  overflow-y: auto;
+  flex: 0 0 auto;
+  display: flex;
+  gap: var(--pf-space-2);
+}
+.pf-player-surface .bingo-claim-options .bingo-claim-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+  padding-inline: var(--pf-space-2);
+  animation: none;
+}
+.winning-pattern { color: var(--pf-text); font-weight: 700; }
+
 @media (max-width: 600px) {
   .pf-player-surface .music-player {
     width: min(calc(100vw - 16px), 350px);

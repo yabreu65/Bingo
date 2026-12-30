@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import toast from 'react-hot-toast';
 import { useSocket } from '../../context/useSocket';
+import { API_URL } from '../../config/api';
 import ChallengeModal from '../Challenges/ChallengeModal';
 import TiebreakVotingModal from '../Voting/TiebreakVotingModal';
 import VotingModal from '../Voting/VotingModal';
@@ -11,7 +12,7 @@ import './PlayerCardView.css';
 
 const STORAGE_KEY = 'bingo_session';
 
-const PlayerCardView = ({ roomData }) => {
+const PlayerCardView = ({ roomData, onSessionInvalid }) => {
   const { socket, joinRoom } = useSocket();
   const [currentNumber, setCurrentNumber] = useState(roomData.currentNumber || null);
   const [calledNumbers, setCalledNumbers] = useState(roomData.calledNumbers || []);
@@ -21,6 +22,7 @@ const PlayerCardView = ({ roomData }) => {
     ) || []
   );
   const [gameState, setGameState] = useState(roomData.gameState || 'waiting');
+  const [winningMode, setWinningMode] = useState(null);
   const [gameModes, setGameModes] = useState(() => roomData.room?.config?.gameModes?.length ? roomData.room.config.gameModes : [roomData.room?.config?.gameMode || roomData.gameMode || 'full']);
   const [activeEvent, setActiveEvent] = useState(null);
   const [activeChallenge, setActiveChallenge] = useState(null);
@@ -194,6 +196,22 @@ const PlayerCardView = ({ roomData }) => {
   useEffect(() => {
     if (!socket) return;
 
+    let active = true;
+    let verification = 0;
+    const verifyPlayer = async () => {
+      if (!onSessionInvalid) return;
+      const attempt = ++verification;
+      try {
+        const response = await fetch(`${API_URL}/api/players/${encodeURIComponent(roomData.playerId)}`, {
+          headers: { 'x-player-capability': roomData.playerCapability }
+        });
+        if (active && attempt === verification && [403, 404].includes(response.status)) {
+          onSessionInvalid({ roomCode: roomData.roomCode, playerId: roomData.playerId });
+        }
+      } catch (error) {
+        console.error('No se pudo verificar la sesión del jugador:', error);
+      }
+    };
     // Función para sincronizar estado
     const syncGameState = () => {
       console.log('🔄 Requesting game state sync...');
@@ -201,6 +219,7 @@ const PlayerCardView = ({ roomData }) => {
         roomCode: roomData.roomCode,
         playerId: roomData.playerId
       }, (syncResponse) => {
+        if (!active) return;
         if (syncResponse?.success) {
           console.log('✅ Game state synced for player:', syncResponse.data);
           // Forzar actualización inmediata de estados críticos
@@ -230,15 +249,32 @@ const PlayerCardView = ({ roomData }) => {
       });
     };
 
-    // Join through the provider so the capability is retained for socket reconnects.
-    joinRoom(roomData.roomCode, roomData.playerId, {
-      playerCapability: roomData.playerCapability
-    }, (response) => {
-      if (response?.success) {
-        console.log('✅ Joined room successfully');
-        syncGameState();
-      }
-    });
+    // Don't buffer the initial join while disconnected: the socket provider
+    // would also send a rejoin on connect, racing the buffered request.
+    let joinStarted = false;
+    const joinCurrentRoom = () => {
+      if (!active || !socket.connected || joinStarted) return;
+      joinStarted = true;
+      joinRoom(roomData.roomCode, roomData.playerId, {
+        playerCapability: roomData.playerCapability
+      }, (response) => {
+        if (!active) return;
+        if (response?.success) {
+          verification++;
+          console.log('✅ Joined room successfully');
+          syncGameState();
+        } else {
+          verifyPlayer();
+        }
+      });
+    };
+    const handleConnect = () => {
+      if (!joinStarted) joinCurrentRoom();
+      else verifyPlayer(); // The provider owns subsequent rejoins.
+    };
+    socket.on('connect', handleConnect);
+    // Defer past StrictMode's probe cleanup and install game listeners first.
+    Promise.resolve().then(joinCurrentRoom);
 
     // Listen for game events
     socket?.on('number-called', handleNumberCalled);
@@ -258,11 +294,16 @@ const PlayerCardView = ({ roomData }) => {
       }
     });
     socket?.on('bingo-verified', (data) => {
+      setWinningMode(data.bingoType);
       if (data.playerId === roomData.playerId) {
         toast.success('¡BINGO verificado!');
       } else {
         toast('Otro jugador cantó BINGO', { icon: '🎉' });
       }
+      setGameState('finished');
+    });
+    socket?.on('bingo-verified-manual', (data) => {
+      setWinningMode(data.bingoType);
       setGameState('finished');
     });
     socket?.on('bingo-rejected', (data) => {
@@ -277,6 +318,8 @@ const PlayerCardView = ({ roomData }) => {
     socket?.on('tiebreak-results', handleTiebreakResults);
 
     return () => {
+      active = false;
+      socket.off('connect', handleConnect);
       socket?.off('number-called', handleNumberCalled);
       socket?.off('game-state-changed', handleGameStateChanged);
       socket?.off('game-state-update', handleGameStateUpdate);
@@ -290,12 +333,13 @@ const PlayerCardView = ({ roomData }) => {
       socket?.off('votingResults', handleVotingResults);
       socket?.off('bingo-claimed');
       socket?.off('bingo-verified');
+      socket?.off('bingo-verified-manual');
       socket?.off('bingo-rejected');
       socket?.off('tiebreak-voting-started', handleTiebreakVotingStarted);
       socket?.off('tiebreak-vote-confirmed', handleTiebreakVoteConfirmed);
       socket?.off('tiebreak-results', handleTiebreakResults);
     };
-  }, [socket, joinRoom, roomData.roomCode, roomData.playerId, roomData.playerCapability, handleCellMarked, handleGameStateUpdate, handleTriviaResult, handleChallengeResult, handleVotingStarted, handleVotingResults]);
+  }, [socket, joinRoom, roomData.roomCode, roomData.playerId, roomData.playerCapability, onSessionInvalid, handleCellMarked, handleGameStateUpdate, handleTriviaResult, handleChallengeResult, handleVotingStarted, handleVotingResults]);
 
   const handleTiebreakVote = (performerId, stars) => {
     console.log(`⭐ Voting for ${performerId}: ${stars} stars`);
@@ -376,11 +420,12 @@ const PlayerCardView = ({ roomData }) => {
     line: 'LÍNEA',
     fourCorners: '4 ESQUINAS',
     centralCross: 'CRUZ CENTRAL',
-    full: 'BINGO'
+    full: 'CARTÓN LLENO'
   };
 
   return (
-    <div className="player-card-view pf-player-surface">
+    <div className="player-card-view pf-player-surface player-game-layout">
+      <div className="player-game-scroll">
       {/* Header */}
       <div className="player-header">
         <div className="player-info-header">
@@ -415,6 +460,10 @@ const PlayerCardView = ({ roomData }) => {
           </div>
           <div className="event-text">{activeEvent.text}</div>
         </div>
+      )}
+
+      {gameState === 'playing' && (
+        <p className="winning-pattern">{gameModes.length === 1 ? 'Patrón' : 'Patrones'} para ganar: {gameModes.map(mode => gameModeLabels[mode] || gameModeLabels.full).join(', ')}</p>
       )}
 
       {/* Bingo Card */}
@@ -477,10 +526,15 @@ const PlayerCardView = ({ roomData }) => {
         </div>
       </div>
 
+      {winningMode && gameModeLabels[winningMode] && (
+        <p className="winning-pattern" role="status">Patrón ganador: {gameModeLabels[winningMode]}</p>
+      )}
+      </div>
+
       {/* Bingo Button */}
       {gameState === 'playing' && (
         <div className="bingo-claim-options">{gameModes.map(mode => <button key={mode} className="bingo-claim-btn" onClick={() => handleClaimBingo(mode)}>
-          🎉 ¡CANTAR {gameModeLabels[mode] || gameModeLabels.full}!
+          🎉 ¡CANTAR {mode === 'full' ? 'BINGO' : gameModeLabels[mode] || 'BINGO'}!
         </button>)}</div>
       )}
 

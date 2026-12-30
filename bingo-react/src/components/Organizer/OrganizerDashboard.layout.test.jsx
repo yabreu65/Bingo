@@ -1,4 +1,5 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { StrictMode } from 'react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import OrganizerDashboard from './OrganizerDashboard';
 
@@ -35,6 +36,80 @@ const roomData = {
 
 afterEach(() => {
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe('Organizador: autorización de sesión', () => {
+  it('verifica un rechazo inicial sin interpretar el mensaje y notifica solo un 403 definitivo', async () => {
+    const onSessionInvalid = vi.fn();
+    const fetch = vi.fn((url) => Promise.resolve(url.includes('/api/players/')
+      ? { ok: false, status: 403 }
+      : { ok: true, json: async () => ({ players: [], availableCards: [] }) }));
+    vi.stubGlobal('fetch', fetch);
+    render(<OrganizerDashboard roomData={roomData} onSessionInvalid={onSessionInvalid} />);
+    await waitFor(() => expect(socketTest.joinRoom).toHaveBeenCalled());
+    act(() => socketTest.joinRoom.mock.calls[0][3]({ success: false, error: 'error genérico' }));
+    await waitFor(() => expect(onSessionInvalid).toHaveBeenCalledTimes(1));
+    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/players/owner-1'), {
+      headers: { 'x-room-host-capability': 'test-only' }
+    });
+    expect(onSessionInvalid).toHaveBeenCalledWith({ roomCode: 'ABC123', playerId: 'owner-1' });
+  });
+
+  it('preserva la sesión ante error temporal y verifica otra vez al reconectar', async () => {
+    const onSessionInvalid = vi.fn();
+    const verification = vi.fn().mockRejectedValueOnce(new Error('offline')).mockResolvedValueOnce({ ok: false, status: 403 });
+    const fetch = vi.fn((url) => url.includes('/api/players/') ? verification() : Promise.resolve({ ok: true, json: async () => ({ players: [], availableCards: [] }) }));
+    vi.stubGlobal('fetch', fetch);
+    render(<OrganizerDashboard roomData={roomData} onSessionInvalid={onSessionInvalid} />);
+    await waitFor(() => expect(socketTest.joinRoom).toHaveBeenCalled());
+    act(() => socketTest.joinRoom.mock.calls[0][3]({ success: false, error: 'Credencial de anfitrión inválida' }));
+    await waitFor(() => expect(verification).toHaveBeenCalledTimes(1));
+    expect(onSessionInvalid).not.toHaveBeenCalled();
+    await act(async () => { await socketTest.listeners.connect(); });
+    await waitFor(() => expect(onSessionInvalid).toHaveBeenCalledTimes(1));
+  });
+
+  it('no invalida la sesión por un error 500 ni por una respuesta tardía tras desmontar', async () => {
+    const onSessionInvalid = vi.fn();
+    let resolveVerification;
+    const fetch = vi.fn((url) => url.includes('/api/players/')
+      ? new Promise(resolve => { resolveVerification = resolve; })
+      : Promise.resolve({ ok: true, json: async () => ({ players: [], availableCards: [] }) }));
+    vi.stubGlobal('fetch', fetch);
+    const { unmount } = render(<OrganizerDashboard roomData={roomData} onSessionInvalid={onSessionInvalid} />);
+    await waitFor(() => expect(socketTest.joinRoom).toHaveBeenCalled());
+    act(() => socketTest.joinRoom.mock.calls[0][3]({ success: false }));
+    await act(async () => resolveVerification({ ok: false, status: 500 }));
+    expect(onSessionInvalid).not.toHaveBeenCalled();
+    act(() => { socketTest.listeners.connect(); });
+    unmount();
+    await act(async () => resolveVerification({ ok: false, status: 403 }));
+    expect(onSessionInvalid).not.toHaveBeenCalled();
+  });
+
+  it('restaura el estado final sin duplicar la unión bajo StrictMode', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ players: [], availableCards: [] }) }));
+    render(<StrictMode><OrganizerDashboard roomData={roomData} onSessionInvalid={vi.fn()} /></StrictMode>);
+    await waitFor(() => expect(socketTest.joinRoom).toHaveBeenCalledTimes(1));
+    act(() => socketTest.joinRoom.mock.calls[0][3]({ success: true }));
+    const sync = socketTest.socket.emit.mock.calls.find(([event]) => event === 'sync-dashboard');
+    expect(sync).toBeDefined();
+    act(() => sync[2]({ success: true, data: { room: roomData.room, gameState: 'finished', currentNumber: 42, calledNumbers: [12, 42] } }));
+    expect(screen.getByText('Finalizado')).toBeInTheDocument();
+    expect(screen.getAllByText('42').length).toBeGreaterThan(0);
+    expect(screen.getByText('12')).toBeInTheDocument();
+  });
+
+  it('mantiene sincronización al unirse correctamente', async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ players: [], availableCards: [] }) });
+    vi.stubGlobal('fetch', fetch);
+    render(<OrganizerDashboard roomData={roomData} onSessionInvalid={vi.fn()} />);
+    await waitFor(() => expect(socketTest.joinRoom).toHaveBeenCalled());
+    act(() => socketTest.joinRoom.mock.calls[0][3]({ success: true }));
+    expect(socketTest.socket.emit).toHaveBeenCalledWith('sync-dashboard', expect.objectContaining({ roomCode: 'ABC123' }), expect.any(Function));
+    expect(fetch.mock.calls.filter(([url]) => url.includes('/api/players/'))).toHaveLength(0);
+  });
 });
 
 describe('Organizador: jerarquía visual y navegación móvil', () => {

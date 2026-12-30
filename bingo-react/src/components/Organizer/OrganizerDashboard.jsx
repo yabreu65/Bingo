@@ -409,7 +409,7 @@ const normalizeRoomState = (room, roomCode) => ({
   players: Array.isArray(room?.players) ? room.players : []
 });
 
-export default function OrganizerDashboard({ roomData }) {
+export default function OrganizerDashboard({ roomData, onSessionInvalid }) {
   const { socket, joinRoom } = useSocket();
 
   // Estados del componente con valores por defecto seguros
@@ -443,9 +443,32 @@ export default function OrganizerDashboard({ roomData }) {
   useEffect(() => {
     if (!socket || !roomData) return;
 
-    console.log('🎮 Dashboard joining room:', roomState.code);
-    joinRoom(roomState.code, roomData.playerId, roomData.hostCapability, (response) => {
+    let active = true;
+    let verification = 0;
+    const verifyHost = async () => {
+      if (!onSessionInvalid) return;
+      const attempt = ++verification;
+      try {
+        const response = await fetch(`${API_URL}/api/players/${encodeURIComponent(roomData.playerId)}`, {
+          headers: { 'x-room-host-capability': roomData.hostCapability }
+        });
+        if (active && attempt === verification && [403, 404].includes(response.status)) {
+          onSessionInvalid({ roomCode: roomState.code, playerId: roomData.playerId });
+        }
+      } catch (error) {
+        console.error('No se pudo verificar la sesión del anfitrión:', error);
+      }
+    };
+    socket.on('connect', verifyHost);
+    // StrictMode probes this effect with setup/cleanup/setup. Avoid two
+    // concurrent ownership claims whose first (ignored) acknowledgement wins.
+    Promise.resolve().then(() => {
+      if (!active) return;
+      console.log('🎮 Dashboard joining room:', roomState.code);
+      joinRoom(roomState.code, roomData.playerId, roomData.hostCapability, (response) => {
+      if (!active) return;
       if (response?.success) {
+        verification++;
         console.log('✅ Dashboard joined room successfully');
 
         // Sincronizar estado del dashboard después de conectar
@@ -454,6 +477,7 @@ export default function OrganizerDashboard({ roomData }) {
           roomCode: roomState.code,
           hostCapability: roomData.hostCapability
         }, (syncResponse) => {
+          if (!active) return;
           if (syncResponse?.success) {
             console.log('✅ Dashboard state synced:', syncResponse.data);
 
@@ -472,15 +496,19 @@ export default function OrganizerDashboard({ roomData }) {
         });
       } else {
         console.error('❌ Failed to join room:', response?.error);
+        verifyHost();
       }
+      });
     });
 
     // NO emitir leave-room en cleanup para permitir reconexión
     // El organizador debe poder cerrar y volver al dashboard
     return () => {
+      active = false;
+      socket.off('connect', verifyHost);
       console.log('🎮 Dashboard component unmounting (but NOT leaving room for reconnection)');
     };
-  }, [joinRoom, socket, roomState.code, roomData]);
+  }, [joinRoom, socket, roomState.code, roomData, onSessionInvalid]);
 
   // Efectos para la comunicación con el socket
   useEffect(() => {

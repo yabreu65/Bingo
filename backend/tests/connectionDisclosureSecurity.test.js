@@ -10,6 +10,31 @@ const { handleSyncGameState } = require('../socket/handlers/connectionHandlers')
 
 afterEach(() => jest.clearAllMocks());
 
+test('restores voting candidates as public identities only for the owning socket', async () => {
+  const players = [
+    { _id: 'player-a', name: 'Ana', secret: 'private-a' },
+    { _id: 'player-b', name: 'Luis', secret: 'private-b' }
+  ];
+  const room = { _id: 'room-a', code: 'ROOMA1', currentGame: 'game-a', players };
+  Room.findOne.mockReturnValue({ populate: jest.fn().mockResolvedValue(room) });
+  Player.findOne.mockResolvedValue({ ...players[0], bingoCard: { markedCells: [] } });
+  Game.findById.mockResolvedValue({ tieBreakActive: true, tieBreakStatus: 'voting', tieCandidates: ['player-b', 'player-a'], tieBreakVotes: [{ voterId: 'player-b', stars: 5 }] });
+  const socket = { id: 'socket-a', roomCode: room.code, playerId: 'player-a', emit: jest.fn() };
+  const callback = jest.fn();
+  await handleSyncGameState({}, socket)({ roomCode: room.code, playerId: 'player-a' }, callback);
+  expect(callback.mock.calls[0][0].data.tieBreak.candidates).toEqual([
+    { performerId: 'player-b', performerName: 'Luis' },
+    { performerId: 'player-a', performerName: 'Ana' }
+  ]);
+  expect(JSON.stringify(callback.mock.calls)).not.toContain('private-b');
+  expect(JSON.stringify(callback.mock.calls)).not.toContain('voterId');
+  callback.mockClear();
+  socket.emit.mockClear();
+  await handleSyncGameState({}, socket)({ roomCode: room.code, playerId: 'player-b' }, callback);
+  expect(callback).toHaveBeenCalledWith(expect.objectContaining({ success: false }));
+  expect(socket.emit).not.toHaveBeenCalled();
+});
+
 test('does not disclose a trivia answer in player state synchronization', async () => {
   const player = { _id: 'player-a', name: 'Guest A', bingoCard: { matrix: [[1]] } };
   const room = {

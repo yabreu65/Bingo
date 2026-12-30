@@ -115,7 +115,12 @@ function handleSyncGameState(io, socket) {
         syncData.tieBreak = {
           active: true,
           status: game.tieBreakStatus,
-          candidates: game.tieCandidates,
+          candidates: game.tieBreakStatus === 'voting'
+            ? game.tieCandidates.map((candidateId) => {
+              const candidate = room.players.find((roomPlayer) => roomPlayer._id?.toString() === candidateId.toString());
+              return candidate ? { performerId: candidate._id, performerName: candidate.name } : null;
+            }).filter(Boolean)
+            : game.tieCandidates,
           currentPerformer: game.tieBreakCurrentPerformer
         };
       }
