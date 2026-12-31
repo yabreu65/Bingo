@@ -714,6 +714,11 @@
 .claim-dialog .claim-dialog-cancel { margin-top: var(--pf-space-2); background: transparent; }
 
 @media (max-width: 600px) {
+  .pf-player-surface .player-header,
+  .pf-player-surface .called-numbers-section {
+    width: min(100%, max(260px, calc(100dvh - 350px)));
+    min-width: 0;
+  }
   .pf-player-surface .player-header { padding: var(--pf-space-1) var(--pf-space-3); }
   .pf-player-surface .player-status-actions { flex-direction: row; align-items: center; }
   .pf-player-surface .called-numbers-section {
@@ -744,4 +749,11 @@
     font-size: .8rem;
   }
   .called-numbers-empty { color: var(--pf-text-muted); font-size: .7rem; white-space: nowrap; }
+}
+
+@media (max-width: 360px) {
+  .pf-player-surface .player-header,
+  .pf-player-surface .called-numbers-section {
+    width: min(100%, max(268px, calc(100dvh - 350px)));
+  }
 }
