@@ -6,6 +6,7 @@
  */
 
 const { registerRoomHandlers } = require('./handlers/roomHandlers');
+const { registerKaraokeHandlers } = require('./handlers/karaokeHandlers');
 const { registerPlayerHandlers } = require('./handlers/playerHandlers');
 const { registerBingoHandlers } = require('./handlers/bingoHandlers');
 const { registerChallengeHandlers } = require('./handlers/challengeHandlers');
@@ -30,6 +31,7 @@ module.exports = (io, socket) => {
   // Registrar handlers por categoría
   registerConnectionHandlers(io, socket); // Handlers de conexión (ping, verify, sync)
   registerRoomHandlers(io, socket);
+  registerKaraokeHandlers(io, socket);
   registerPlayerHandlers(io, socket);
   registerBingoHandlers(io, socket);
   registerChallengeHandlers(io, socket);

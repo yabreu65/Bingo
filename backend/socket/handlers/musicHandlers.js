@@ -3,6 +3,7 @@ const logger = require('../../config/logger');
 const { isRoomHost, emitPermissionError } = require('../../middleware/socketAuthMiddleware');
 
 async function isHost(socket, room, data) {
+  if (room?.karaoke?.mode === 'karaoke') return false;
   return isRoomHost(socket, room, data?.hostCapability);
 }
 

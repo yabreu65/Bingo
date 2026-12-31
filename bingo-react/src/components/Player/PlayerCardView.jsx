@@ -5,6 +5,7 @@ import { API_URL } from '../../config/api';
 import ChallengeModal from '../Challenges/ChallengeModal';
 import TiebreakVotingModal from '../Voting/TiebreakVotingModal';
 import VotingModal from '../Voting/VotingModal';
+import { KaraokePlayer } from '../Karaoke/KaraokePanels';
 import { CARD_MATRIX_VERSION, getCardCell } from '../../utils/bingoCardGenerator';
 import './PlayerCardView.css';
 
@@ -449,6 +450,8 @@ const PlayerCardView = ({ roomData, onSessionInvalid, onLocalExit }) => {
           {onLocalExit && <button type="button" className="player-exit-btn" onClick={onLocalExit}>Salir</button>}
         </div>
       </div>
+
+      <KaraokePlayer socket={socket} roomCode={roomData.roomCode} playerId={roomData.playerId} />
 
       {/* Current Number Display */}
       {gameState === 'playing' && (

@@ -24,7 +24,7 @@ function createApp({ networkPolicy = resolveNetworkPolicy(process.env) } = {}) {
       directives: {
         defaultSrc: ["'self'"],
         styleSrc: ["'self'", "'unsafe-inline'"],
-        scriptSrc: ["'self'", "'unsafe-inline'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", 'https://www.youtube.com', 'https://s.ytimg.com'],
         imgSrc: ["'self'", 'data:', 'https:'],
         connectSrc: ["'self'", 'https://api.deezer.com'],
         frameSrc: ["'self'", 'https://www.youtube.com'],

@@ -189,6 +189,7 @@ function handleJoinRoom(io, socket) {
       socket.join(room.code);
       socket.roomCode = room.code;
       socket.playerId = playerId;
+      socket.emit('karaoke-state', room.karaoke || { mode: 'bingo', revision: 0, currentId: null, playback: 'stopped', requests: [] });
 
       io.to(room.code).emit('player-joined', {
         playerId,

@@ -7,7 +7,6 @@ const { getCalledMarkedCells, validateBingoClaim } = require('../utils/bingoVali
 const { GAME_CONSTANTS } = require('../../constants');
 const { clearAllRoomTimers } = require('../utils/roomTimer');
 const { isRoomHost, emitPermissionError } = require('../../middleware/socketAuthMiddleware');
-const { revokeTemporaryTvSockets } = require('../../utils/tvAuthorization');
 
 const canControlRoom = (socket, room, data) => isRoomHost(socket, room, data?.hostCapability);
 const canControlTiebreak = async (socket, room, data) => {
@@ -95,8 +94,8 @@ async function finishGameWithWinner(io, room, game, player, bingoType) {
 
   room.gameState = 'finished';
   await room.save();
-  revokeTemporaryTvSockets(io, room.code);
 
+  // The room and its authorized TV remain available for the post-game karaoke.
   clearAllRoomTimers(room.code);
 
   io.to(room.code).emit('bingo-verified', { playerId: player._id, bingoType });
@@ -816,8 +815,8 @@ function handleVerifyBingoManual(io, socket) {
 
       room.gameState = 'finished';
       await room.save();
-      revokeTemporaryTvSockets(io, room.code);
 
+      // Preserve the TV session while the room remains open after Bingo.
       clearAllRoomTimers(room.code);
 
       // Emitir eventos de BINGO verificado

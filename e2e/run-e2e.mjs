@@ -484,6 +484,10 @@ async function main() {
     SPOTIFY_CLIENT_ID: '',
     SPOTIFY_CLIENT_SECRET: '',
     YOUTUBE_API_KEY: '',
+    ...(process.env.KARAOKE_E2E_MOCK === '1' ? {
+      YOUTUBE_DATA_API_KEY: 'isolated-e2e-key',
+      NODE_OPTIONS: `--require=${join(root, 'e2e/karaoke-youtube-mock.cjs')}`
+    } : {}),
     ANTHROPIC_API_KEY: ''
   });
 
@@ -1418,6 +1422,21 @@ async function main() {
     const remoteTvUrl = await hostPage.getByLabel('Enlace temporal de TV').inputValue();
     assert.match(remoteTvUrl, /[?&]tvToken=[A-Za-z0-9_-]{43}/);
     const remoteTvContext = await browser.newContext();
+    if (process.env.KARAOKE_E2E_MOCK === '1') {
+      await remoteTvContext.addInitScript(() => {
+        window.YT = { PlayerState: { ENDED: 0 }, Player: class {
+          constructor(element, config) {
+            this.element = document.createElement('iframe');
+            this.element.title = 'Reproductor simulado de YouTube';
+            element.replaceWith(this.element);
+            setTimeout(() => config.events.onReady({ target: this }), 0);
+          }
+          playVideo() {}
+          pauseVideo() {}
+          destroy() { this.element.remove(); }
+        } };
+      });
+    }
     contexts.push(remoteTvContext);
     const remoteTvPage = await remoteTvContext.newPage();
     await remoteTvPage.goto(remoteTvUrl);
@@ -1441,6 +1460,44 @@ async function main() {
     await reusedTvPage.goto(remoteTvUrl);
     await waitForBody(reusedTvPage, /Enlace temporal de TV|utilizado|expirado/);
     await reusedTvPage.close();
+    if (process.env.KARAOKE_E2E_MOCK === '1') {
+      console.log('E2E karaoke: queue, TV, reconnect and preserved Bingo results (YouTube simulated)');
+      await hostPage.getByRole('button', { name: 'Iniciar Karaoke' }).click();
+      await waitForBody(remoteTvPage, /Esperando al siguiente cantante/);
+      await playerAPage.getByLabel('Canción', { exact: true }).fill('Canción de Ana');
+      await playerAPage.getByLabel('Artista', { exact: true }).fill('Artista A');
+      await playerAPage.getByRole('button', { name: 'Solicitar canción' }).click();
+      await waitForBody(playerAPage, /Posición 1/);
+      await playerBPage.getByLabel('Canción', { exact: true }).fill('Canción de Luis');
+      await playerBPage.getByLabel('Artista', { exact: true }).fill('Artista B');
+      await playerBPage.getByRole('button', { name: 'Solicitar canción' }).click();
+      await waitForBody(playerBPage, /Posición 2/);
+      const firstRequest = hostPage.locator('.karaoke-request').filter({ hasText: 'Canción de Ana' });
+      await firstRequest.getByLabel('Enlace de YouTube').fill('https://youtu.be/abcdefghijk');
+      await firstRequest.getByRole('button', { name: 'Elegir enlace' }).click();
+      await firstRequest.getByText(/Video seleccionado/).waitFor();
+      await firstRequest.getByRole('button', { name: 'Reproducir en TV' }).click();
+      await waitForBody(remoteTvPage, /Canción de Ana/);
+      await remoteTvPage.getByTitle('Reproductor simulado de YouTube').waitFor();
+      await playerBPage.reload();
+      await waitForBody(playerBPage, /Posición 1/);
+      await remoteTvPage.reload();
+      await waitForBody(remoteTvPage, /Canción de Ana/);
+      await hostPage.getByRole('button', { name: 'Saltar canción' }).click();
+      await waitForBody(remoteTvPage, /Esperando al siguiente cantante/);
+      const secondRequest = hostPage.locator('.karaoke-request').filter({ hasText: 'Canción de Luis' });
+      await secondRequest.getByLabel('Enlace de YouTube').fill('https://youtu.be/abcdefghijk');
+      await secondRequest.getByRole('button', { name: 'Elegir enlace' }).click();
+      await secondRequest.getByText(/Video seleccionado/).waitFor();
+      await secondRequest.getByRole('button', { name: 'Reproducir en TV' }).click();
+      await waitForBody(remoteTvPage, /Canción de Luis/);
+      await hostPage.getByRole('button', { name: 'Finalizar Karaoke' }).click();
+      await waitForBody(hostPage, /Iniciar Karaoke/);
+      assert.equal((await Room.findOne({ code: roomCode })).gameState, 'finished');
+      assert.equal((await Game.findById(currentGameId)).winners.length, 1);
+      assert.ok((await Player.findById(playerASession.playerId)).bingoCard.matrix.length > 0);
+      console.log('  karaoke queue, two players, temporary TV, reconnections and preserved result passed with YouTube mocked');
+    }
     await hostPage.getByRole('button', { name: /Revocar autorización/ }).click();
     await waitForBody(hostPage, /Autorización de TV revocada/);
     await waitForBody(remoteTvPage, /autorización temporal.*revocada/i);

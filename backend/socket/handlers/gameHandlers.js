@@ -6,7 +6,8 @@ const logger = require('../../config/logger');
 const { GAME_CONSTANTS } = require('../../constants');
 const { isRoomHost, emitPermissionError } = require('../../middleware/socketAuthMiddleware');
 
-const canControlRoom = (socket, room, data) => isRoomHost(socket, room, data?.hostCapability);
+const canControlRoom = (socket, room, data) =>
+  room?.karaoke?.mode === 'karaoke' ? false : isRoomHost(socket, room, data?.hostCapability);
 const {
   getNextChallengeType,
   selectRandomChallenge,
@@ -592,6 +593,9 @@ function handleStartGame(io, socket) {
         return emitPermissionError(socket);
       }
 
+      if (room.karaoke?.mode === 'karaoke') {
+        return socket.emit('error', { message: 'Finaliza el karaoke antes de iniciar el bingo' });
+      }
       if (room.gameState && room.gameState !== 'waiting') {
         return socket.emit('error', { message: 'La sala ya tiene una partida iniciada' });
       }

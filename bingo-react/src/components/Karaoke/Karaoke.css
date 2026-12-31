@@ -1,0 +1,20 @@
+.karaoke-panel { margin: 1rem 0; padding: 1rem; border: 1px solid #9b7336; border-radius: 14px; background: #211a17; color: #fff8ed; }
+.karaoke-panel h2 { color: #f2c879; font-size: 1.45rem; margin: 0 0 .5rem; }
+.karaoke-panel h3 { font-size: 1rem; margin: 0 0 .5rem; }
+.karaoke-panel p { margin: .5rem 0; }
+.karaoke-panel label { display: block; margin: .6rem 0; }
+.karaoke-panel input { display: block; width: 100%; min-width: 0; color: #fff; background: #100e0e; border: 1px solid #8c7960; border-radius: 7px; padding: .65rem; margin-top: .3rem; }
+.karaoke-panel button, .karaoke-panel a { display: inline-block; border: 1px solid #d3ab6c; border-radius: 7px; padding: .6rem .8rem; color: #1b120b; background: #e8be76; text-decoration: none; font-weight: 700; }
+.karaoke-panel button:disabled { opacity: .5; }
+.karaoke-panel [role=alert] { color: #ffac9e; }
+.karaoke-actions { display: flex; flex-wrap: wrap; gap: .45rem; margin: .5rem 0; }
+.karaoke-request { border: 1px solid #705c42; border-radius: 10px; margin-top: .8rem; padding: .8rem; overflow-wrap: anywhere; }
+.karaoke-panel .karaoke-result { display: block; width: 100%; margin-top: .35rem; text-align: left; background: #f6e5c8; }
+.karaoke-tv { box-sizing: border-box; width: 100vw; height: 100vh; height: 100dvh; display: flex; flex-direction: column; align-items: center; gap: min(1vh, 12px); padding: min(2vh, 20px) 3vw; color: #fff7ec; background: #100e10; text-align: center; }
+.karaoke-tv header, .karaoke-tv-details, .karaoke-tv footer { flex: 0 0 auto; }
+.karaoke-tv h1 { font-size: clamp(18px, 3vh, 42px); color: #f4c574; margin: 0; }
+.karaoke-tv h2, .karaoke-tv p { margin: 0; font-size: clamp(14px, 2.5vh, 32px); }
+.karaoke-tv footer { font-size: clamp(14px, 2.5vh, 30px); }
+.karaoke-video { flex: 1 1 auto; min-height: 200px; width: min(100%, calc((100vh - 160px) * 16 / 9)); max-width: 100%; }
+.karaoke-video iframe { width: 100%; height: 100%; min-width: 200px; min-height: 200px; border: 0; }
+.karaoke-tv-wait { flex: 1; display: grid; place-items: center; font-size: clamp(24px, 5vh, 64px); }

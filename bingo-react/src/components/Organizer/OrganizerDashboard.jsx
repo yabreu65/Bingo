@@ -14,6 +14,8 @@ import { getShareableUrl } from '../../utils/networkUtils';
 import { createRemoteTVDisplayURL, createTVDisplayURL, openTVDisplay } from '../../utils/tvAuthorization';
 import { createPlayerEntryURL } from '../../utils/entryRoutes';
 import AdminCenter from './AdminCenter';
+import { KaraokeOrganizer } from '../Karaoke/KaraokePanels';
+import useKaraoke from '../Karaoke/useKaraoke';
 import './OrganizerDashboard.css';
 import {
   CARD_MATRIX_VERSION,
@@ -444,6 +446,7 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid, onLocal
 
   // Estados del componente con valores por defecto seguros
   const [roomState, setRoomState] = useState(() => normalizeRoomState(roomData.room, roomData.roomCode));
+  const karaoke = useKaraoke(socket, roomState.code, roomData.hostCapability);
   const [gameState, setGameState] = useState(roomData.room?.gameStarted ? 'playing' : 'waiting');
   const [currentNumber, setCurrentNumber] = useState(null);
   const [calledNumbers, setCalledNumbers] = useState([]);
@@ -1030,6 +1033,8 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid, onLocal
           </div>
         </header>
 
+        <KaraokeOrganizer karaoke={karaoke} roomCode={roomState.code} gameState={gameState} />
+
         {showAdminCenter && (
           <AdminCenter
             roomData={roomData}
@@ -1125,7 +1130,7 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid, onLocal
                   icon={<Play size={24} />}
                   label="Iniciar"
                   onClick={handleStartGame}
-                  disabled={gameState === 'playing'}
+                  disabled={gameState === 'playing' || karaoke.state?.mode === 'karaoke'}
                   variant="success"
                   className="!py-5"
                 />

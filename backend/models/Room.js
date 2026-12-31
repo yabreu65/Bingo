@@ -100,6 +100,11 @@ const roomSchema = new mongoose.Schema({
       allowExternalSources: Boolean
     }
   },
+  // Karaoke persists independently of the completed Bingo game and its cards.
+  karaoke: {
+    type: mongoose.Schema.Types.Mixed,
+    default: () => ({ mode: 'bingo', revision: 0, currentId: null, playback: 'stopped', requests: [] })
+  },
   currentGame: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'Game'

@@ -8,6 +8,8 @@ import { QRCodeSVG } from 'qrcode.react';
 import { Radio, Tv, Users, Crown } from 'lucide-react';
 import DeezerPlayer from '../Music/DeezerPlayer';
 import KaraokeOverlay from '../Music/KaraokeOverlay';
+import KaraokeTV from '../Karaoke/KaraokeTV';
+import useKaraoke from '../Karaoke/useKaraoke';
 import ChallengeAudioPlayer from '../Music/ChallengeAudioPlayer';
 import { resolveMultimediaPolicy, shouldRenderTvMedia, shouldUseExternalSources } from '../../utils/multimediaPolicy';
 import { isLocalTvMediaPolicy, resolveTvMediaUrl } from '../../utils/localTvMedia';
@@ -31,6 +33,7 @@ const MotionBox = ({ children, ...props }) => (
 
 const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationError }) => {
   const { socket } = useSocket();
+  const karaoke = useKaraoke(socket, roomCode);
   const [currentNumber, setCurrentNumber] = useState(null);
   const [calledNumbers, setCalledNumbers] = useState([]);
   const [gameState, setGameState] = useState('waiting');
@@ -798,6 +801,10 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
       </div>
     );
   };
+
+  if (karaoke.state?.mode === 'karaoke') {
+    return <KaraokeTV state={{ ...karaoke.state, roomCode }} action={karaoke.action} />;
+  }
 
   return (
     <div className="tv-display-grid pf-tv-stage">

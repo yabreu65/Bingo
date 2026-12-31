@@ -20,6 +20,9 @@ router.post('/start', validateRequest(startGameSchema), optionalAuth, async (req
       return res.status(403).json({ error: 'No tienes permisos para iniciar la sala' });
     }
 
+    if (room.karaoke?.mode === 'karaoke') {
+      return res.status(409).json({ error: 'Finaliza el karaoke antes de iniciar el bingo' });
+    }
     if (room.gameState && room.gameState !== 'waiting') {
       return res.status(409).json({ error: 'La sala ya tiene una partida iniciada' });
     }
