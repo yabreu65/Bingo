@@ -206,6 +206,56 @@ const CHALLENGE_POOLS = {
       id: 'riddle-006',
       prompt: '¿Qué sube y baja sin moverse de su lugar?',
       answers: ['la escalera', 'escalera'], options: ['el ascensor', 'la escalera', 'la bicicleta', 'el columpio']
+    },
+    {
+      id: 'riddle-007',
+      prompt: 'Tengo ciudades sin casas y ríos sin agua. ¿Qué soy?',
+      answers: ['un mapa'], options: ['una novela', 'un mapa', 'una ventana', 'una fotografía']
+    },
+    {
+      id: 'riddle-008',
+      prompt: 'Si dices mi nombre, dejo de existir. ¿Qué soy?',
+      answers: ['el silencio'], options: ['el silencio', 'la sombra', 'el viento', 'el sueño']
+    },
+    {
+      id: 'riddle-009',
+      prompt: 'Viajo por el mundo sin salir de la esquina de un sobre. ¿Qué soy?',
+      answers: ['una estampilla'], options: ['una carta', 'un avión', 'una estampilla', 'una maleta']
+    },
+    {
+      id: 'riddle-010',
+      prompt: 'Tengo lecho y desembocadura, pero siempre estoy corriendo. ¿Qué soy?',
+      answers: ['un río'], options: ['una carretera', 'un río', 'un tren', 'un caballo']
+    },
+    {
+      id: 'riddle-011',
+      prompt: 'En una carrera adelantas al segundo. ¿En qué lugar quedas?',
+      answers: ['segundo'], options: ['primero', 'tercero', 'segundo', 'cuarto']
+    },
+    {
+      id: 'riddle-012',
+      prompt: 'Dos padres y dos hijos son tres personas. ¿Cómo es posible?',
+      answers: ['son abuelo, padre e hijo'], options: ['son tres hermanos', 'son abuelo, padre e hijo', 'son primos', 'son dos gemelos y un tío']
+    },
+    {
+      id: 'riddle-013',
+      prompt: '¿Cuántos meses del año tienen al menos 28 días?',
+      answers: ['doce'], options: ['uno', 'dos', 'seis', 'doce']
+    },
+    {
+      id: 'riddle-014',
+      prompt: 'Tengo seis caras y veintiún puntos, pero no puedo ver. ¿Qué soy?',
+      answers: ['un dado'], options: ['un dado', 'una moneda', 'una pelota', 'un reloj']
+    },
+    {
+      id: 'riddle-015',
+      prompt: 'Repito tus palabras sin boca ni voz. ¿Qué soy?',
+      answers: ['el eco'], options: ['la lluvia', 'el eco', 'el silencio', 'la sombra']
+    },
+    {
+      id: 'riddle-016',
+      prompt: 'Tengo teclas y espacio, pero no puertas ni habitaciones. ¿Qué soy?',
+      answers: ['un teclado'], options: ['una casa', 'un calendario', 'un teclado', 'una escalera']
     }
   ],
   karaoke: [
