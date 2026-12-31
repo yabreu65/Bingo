@@ -600,14 +600,13 @@ async function main() {
     await hostPage.getByLabel('Intervalo (s)').fill('7');
     await hostPage.getByLabel('Frecuencia de retos').fill('2');
     await hostPage.getByLabel('Máximo de jugadores').fill('12');
-    // Las salas nuevas empiezan exclusivamente en Cartón completo; para probar
-    // la edición explícita a Línea, desmarcar primero la modalidad exclusiva.
-    assert.equal(await hostPage.getByRole('checkbox', { name: 'Cartón completo', exact: true }).isChecked(), true);
+    // Las salas nuevas usan las tres modalidades combinables.
+    assert.equal(await hostPage.getByRole('checkbox', { name: 'Cartón completo', exact: true }).isChecked(), false);
     for (const label of ['Línea', 'Cuatro esquinas', 'Cruz central']) {
-      assert.equal(await hostPage.getByRole('checkbox', { name: label, exact: true }).isChecked(), false);
+      assert.equal(await hostPage.getByRole('checkbox', { name: label, exact: true }).isChecked(), true);
     }
-    await hostPage.getByRole('checkbox', { name: 'Cartón completo', exact: true }).uncheck();
-    await hostPage.getByRole('checkbox', { name: 'Línea', exact: true }).check();
+    await hostPage.getByRole('checkbox', { name: 'Cuatro esquinas', exact: true }).uncheck();
+    await hostPage.getByRole('checkbox', { name: 'Cruz central', exact: true }).uncheck();
     assert.equal(await hostPage.getByRole('checkbox', { name: 'Cartón completo', exact: true }).isChecked(), false);
     await hostPage.getByRole('checkbox', { name: 'Desempate habilitado' }).check();
     await hostPage.getByLabel('Playlist activa').selectOption({ label: 'Playlist E2E local' });
@@ -778,12 +777,17 @@ async function main() {
     await waitForBody(tvPage, /En Juego|PAUSADO|CANTADOS|Números Cantados|Número/, 20000);
     // Once the organizer starts the game, playback is allowed. The CI media
     // fixture is muted to avoid browser audio-autoplay policy restrictions.
-    const tvPlayback = await tvPage.locator('.video-wrapper video').evaluate(async (video) => {
+    await tvPage.locator('.video-wrapper video').evaluate(video => {
       video.muted = true;
       video.play().catch(() => {});
-      await new Promise(resolve => setTimeout(resolve, 500));
-      return { readyState: video.readyState, paused: video.paused, duration: video.duration };
     });
+    await tvPage.waitForFunction(() => {
+      const video = document.querySelector('.video-wrapper video');
+      return video && video.readyState >= 2 && !video.paused && video.duration > 0;
+    }, null, { timeout: 15000 });
+    const tvPlayback = await tvPage.locator('.video-wrapper video').evaluate(video => (
+      { readyState: video.readyState, paused: video.paused, duration: video.duration }
+    ));
     assert.ok(tvPlayback.readyState >= 2 && !tvPlayback.paused && tvPlayback.duration > 0,
       `TV media did not start: ${JSON.stringify(tvPlayback)}`);
     if (localTvMode) {

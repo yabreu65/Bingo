@@ -11,7 +11,7 @@ const socket = {
 };
 const joinRoom = vi.fn();
 vi.mock('../../context/useSocket', () => ({ useSocket: () => ({ socket, joinRoom }) }));
-vi.mock('../Challenges/ChallengeModal', () => ({ default: () => null }));
+vi.mock('../Challenges/ChallengeModal', () => ({ default: ({ externalTimeLeft }) => <div data-testid="challenge-clock">{externalTimeLeft ?? 'sin cuenta'}</div> }));
 vi.mock('../Voting/VotingModal', () => ({ default: () => null }));
 vi.mock('../Music/SyncedMusicPlayer', () => ({ default: () => <div data-testid="player-music-control" /> }));
 
@@ -228,4 +228,16 @@ it('shows the verified winning mode from the server', () => {
   render(<PlayerCardView roomData={roomData} />);
   act(() => handlers['bingo-verified']({ playerId: 'p1', bingoType: 'fourCorners' }));
   expect(screen.getByText(/Patrón ganador: 4 ESQUINAS/)).toBeInTheDocument();
+});
+
+it('sincroniza la cuenta regresiva de un reto con los eventos del servidor', () => {
+  render(<PlayerCardView roomData={roomData} />);
+  act(() => handlers['challenge-triggered']({ type: 'dance', duration: 47, player: { id: 'p1' } }));
+  expect(screen.getByTestId('challenge-clock')).toHaveTextContent('47');
+  act(() => handlers['challenge-countdown']({ timeLeft: 31 }));
+  expect(screen.getByTestId('challenge-clock')).toHaveTextContent('31');
+  act(() => handlers['challenge-countdown']({ timeLeft: -1 }));
+  expect(screen.getByTestId('challenge-clock')).toHaveTextContent('31');
+  act(() => handlers['challenge-complete']({}));
+  expect(screen.queryByTestId('challenge-clock')).not.toBeInTheDocument();
 });

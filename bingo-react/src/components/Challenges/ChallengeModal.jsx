@@ -16,6 +16,7 @@ const ChallengeModal = ({
   externalPlayerName = null,
   externalPlayerCapability = null,
   externalTriviaResult = null,
+  externalTimeLeft = null,
   roomConfig = null
 }) => {
   const contextData = useGame();
@@ -123,18 +124,13 @@ const ChallengeModal = ({
         setKaraokeSong(null);
       }
 
-      // Iniciar timer para retos de baile y canto
-      if (activeChallenge.type === 'dance') {
-        setTimer(20);
-        startTimer(20);
-      } else if (activeChallenge.type === 'sing') {
-        setTimer(30);
-        startTimer(30);
-      } else if (activeChallenge.type === 'group') {
-        setTimer(30);
-        startTimer(30);
-      } else if (activeChallenge.type === 'karaoke') {
-        const duration = Number(activeChallenge.duration) || 60;
+      // Use the server's configured duration; legacy challenges retain a fallback.
+      const fallbackDurations = { dance: 30, sing: 30, group: 45, karaoke: 60 };
+      const fallback = fallbackDurations[activeChallenge.type];
+      if (fallback) {
+        const configuredDuration = Number(activeChallenge.duration);
+        const duration = Number.isFinite(configuredDuration) && configuredDuration > 0
+          ? configuredDuration : fallback;
         setTimer(duration);
         startTimer(duration);
       }
@@ -156,16 +152,18 @@ const ChallengeModal = ({
   }, [activeChallenge, startTimer]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
+  const displayedTimer = Number.isFinite(externalTimeLeft) && externalTimeLeft >= 0 ? externalTimeLeft : timer;
+
   // Auto-scroll de letras para karaoke
   /* eslint-disable react-hooks/set-state-in-effect */
   useEffect(() => {
-    if (activeChallenge?.type === 'karaoke' && karaokeSong?.lyrics && timer > 0) {
+    if (activeChallenge?.type === 'karaoke' && karaokeSong?.lyrics && displayedTimer > 0) {
       const totalLines = karaokeSong.lyrics.length;
       if (totalLines === 0) return;
 
       const KARAOKE_DURATION = Number(activeChallenge.duration) || 60;
       const timePerLine = KARAOKE_DURATION / totalLines;
-      const elapsed = KARAOKE_DURATION - timer;
+      const elapsed = KARAOKE_DURATION - displayedTimer;
       const newIndex = Math.min(
         Math.floor(elapsed / timePerLine),
         totalLines - 1
@@ -173,7 +171,7 @@ const ChallengeModal = ({
 
       setCurrentLyricIndex(newIndex);
     }
-  }, [timer, karaokeSong, activeChallenge]);
+  }, [displayedTimer, karaokeSong, activeChallenge]);
   /* eslint-enable react-hooks/set-state-in-effect */
 
   const handleTriviaAnswer = (answerIndex) => {
@@ -355,7 +353,7 @@ const ChallengeModal = ({
             )}
 
             <div className="challenge-timer">
-              ⏱️ {timer > 0 ? `${timer} segundos` : '¡Tiempo terminado!'}
+              ⏱️ {displayedTimer > 0 ? `${displayedTimer} segundos` : '¡Tiempo terminado!'}
             </div>
 
             {/* Botón para mostrar/ocultar grabación */}
@@ -415,7 +413,7 @@ const ChallengeModal = ({
             )}
 
             <div className="challenge-timer">
-              ⏱️ {timer > 0 ? `${timer} segundos` : '¡Tiempo terminado!'}
+              ⏱️ {displayedTimer > 0 ? `${displayedTimer} segundos` : '¡Tiempo terminado!'}
             </div>
 
             <button className="btn-close-challenge" onClick={handleComplete} disabled={submitted}>
@@ -445,7 +443,7 @@ const ChallengeModal = ({
             )}
 
             <div className="challenge-timer">
-              ⏱️ {timer > 0 ? `${timer} segundos` : '¡Tiempo terminado!'}
+              ⏱️ {displayedTimer > 0 ? `${displayedTimer} segundos` : '¡Tiempo terminado!'}
             </div>
 
             <button className="btn-close-challenge" onClick={handleComplete}>
@@ -525,7 +523,7 @@ const ChallengeModal = ({
             )}
 
             <div className="challenge-timer">
-              ⏱️ {timer > 0 ? `${timer} segundos` : '¡Tiempo terminado!'}
+              ⏱️ {displayedTimer > 0 ? `${displayedTimer} segundos` : '¡Tiempo terminado!'}
             </div>
 
             {/* Botón para mostrar/ocultar grabación */}

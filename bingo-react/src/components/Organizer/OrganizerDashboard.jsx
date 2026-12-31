@@ -467,6 +467,7 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid, onLocal
   const [validatingPlayer, setValidatingPlayer] = useState(null);
   const [showAdminCenter, setShowAdminCenter] = useState(false);
   const [tvAuthorization, setTvAuthorization] = useState(null);
+  const [manualCopyUrl, setManualCopyUrl] = useState('');
   const [tvMediaStatus, setTvMediaStatus] = useState(null);
 
   // Conectar al socket room cuando el componente se monta
@@ -894,9 +895,39 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid, onLocal
   const joinUrl = createPlayerEntryURL(shareableBaseUrl, roomState.code);
   const tvUrl = createTVDisplayURL(window.location.origin, roomState.code);
 
-  const copyToClipboard = (text, message) => {
-    navigator.clipboard.writeText(text);
-    toast.success(message, { icon: '📋' });
+  const copyToClipboard = async (text, message) => {
+    let copied = false;
+    if (navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch {
+        // The browser may deny clipboard access; offer manual selection below.
+      }
+    } else {
+      const input = document.createElement('textarea');
+      input.value = text;
+      input.setAttribute('readonly', '');
+      input.style.position = 'fixed';
+      input.style.left = '-9999px';
+      document.body.appendChild(input);
+      try {
+        input.focus();
+        input.select();
+        copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+      } catch {
+        copied = false;
+      } finally {
+        input.remove();
+      }
+    }
+    if (copied) {
+      setManualCopyUrl('');
+      toast.success(message, { icon: '📋' });
+    } else {
+      setManualCopyUrl(text);
+      showError('No se pudo copiar automáticamente. Selecciona el enlace y cópialo manualmente.');
+    }
   };
 
   const isRemoteTvMode = ['REMOTE_PRESENTIAL', 'DISTRIBUTED'].includes(roomState.config?.eventMode);
@@ -1346,6 +1377,18 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid, onLocal
                   className="!py-2.5 !text-sm"
                 />
               </div>
+              {manualCopyUrl && (
+                <label className="block mt-3 text-sm">
+                  Selecciona el enlace y cópialo manualmente:
+                  <input
+                    aria-label="Enlace para copiar manualmente"
+                    readOnly
+                    value={manualCopyUrl}
+                    onFocus={(event) => event.target.select()}
+                    className="w-full bg-slate-700/50 border border-slate-600 rounded-lg px-3 py-2 text-xs text-white"
+                  />
+                </label>
+              )}
             </DashboardSection>
 
             {isRemoteTvMode && (

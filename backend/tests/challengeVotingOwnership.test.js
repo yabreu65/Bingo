@@ -239,6 +239,31 @@ describe('challenge and voting socket identity', () => {
     }));
   });
 
+  test.each([[1, true], [0, false]])('broadcasts the validated trivia result immediately for answer %s', async (answer, isCorrect) => {
+    jest.useFakeTimers();
+    const room = { _id: 'room-a', code: 'ROOMA1', currentGame: 'game-a', manualPlayers: [], save: jest.fn() };
+    const player = { _id: 'player-a', room: room._id, socketId: 'socket-a', isConnected: true };
+    const challenge = { id: 'trivia-a', type: 'trivia', player: player._id, responses: [],
+      data: { question: 'Question?', options: ['A', 'B'], correct: 1 } };
+    Room.findOne.mockResolvedValue(room);
+    Player.findOne.mockResolvedValue(player);
+    Game.findById.mockResolvedValue({ _id: 'game-a', activeChallenge: challenge, save: jest.fn() });
+    Game.findOneAndUpdate.mockResolvedValue({ activeChallenge: challenge });
+    const socket = makeSocket({ playerId: player._id });
+    const { io, emit } = makeIO();
+    registerChallengeHandlers(io, socket);
+    await socket.on.mock.calls.find(([event]) => event === 'trivia-answered')[1]({
+      roomCode: room.code, playerId: player._id, answer
+    });
+    expect(emit).toHaveBeenCalledWith('trivia-result-public', expect.objectContaining({
+      challengeId: challenge.id, playerId: player._id, answer, isCorrect, correct: 1
+    }));
+    expect(emit.mock.calls.filter(([event]) => event === 'trivia-result-public')).toHaveLength(1);
+    await jest.advanceTimersByTimeAsync(3000);
+    expect(emit.mock.calls.filter(([event]) => event === 'trivia-result-public')).toHaveLength(1);
+    expect(emit).toHaveBeenCalledWith('challenge-complete', expect.any(Object));
+  });
+
   test('does not award trivia points when another request already claimed the response', async () => {
     jest.useFakeTimers();
     const room = { _id: 'room-a', code: 'ROOMA1', currentGame: 'game-a', manualPlayers: [] };

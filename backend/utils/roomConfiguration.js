@@ -58,11 +58,11 @@ const normalizeNewRoomConfig = (config = {}) => {
   // historical schema fallback consistent for new rooms and older documents.
   const normalized = { ...config, maxPlayers: config.maxPlayers ?? 50 };
 
-  // New rooms default to full card as the ONLY winning mode.
+  // New rooms enable the three combinable modes by default.
   // Preserve explicitly selected modes and existing legacy single-mode rooms.
   if (config.gameMode === undefined && config.gameModes === undefined) {
-    normalized.gameMode = 'full';
-    normalized.gameModes = ['full'];
+    normalized.gameMode = 'line';
+    normalized.gameModes = ['line', 'fourCorners', 'centralCross'];
   }
 
   const eventMode = SELECTABLE_EVENT_MODES.includes(config.eventMode)

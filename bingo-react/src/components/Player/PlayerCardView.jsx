@@ -26,6 +26,7 @@ const PlayerCardView = ({ roomData, onSessionInvalid, onLocalExit }) => {
   const [gameModes, setGameModes] = useState(() => roomData.room?.config?.gameModes?.length ? roomData.room.config.gameModes : [roomData.room?.config?.gameMode || roomData.gameMode || 'full']);
   const [activeEvent, setActiveEvent] = useState(null);
   const [activeChallenge, setActiveChallenge] = useState(null);
+  const [challengeTimeLeft, setChallengeTimeLeft] = useState(null);
   const [triviaResult, setTriviaResult] = useState(null);
   const [activeVoting, setActiveVoting] = useState(null);
   // Estados para votación de tie-break
@@ -102,6 +103,7 @@ const PlayerCardView = ({ roomData, onSessionInvalid, onLocalExit }) => {
 
     // Restaurar challenge activo si hay uno
     if (data.activeChallenge) {
+      setChallengeTimeLeft(null);
       setActiveChallenge(data.activeChallenge);
     }
 
@@ -138,13 +140,19 @@ const PlayerCardView = ({ roomData, onSessionInvalid, onLocalExit }) => {
     console.log('🎯 PlayerCardView: Challenge triggered:', data);
     setTriviaResult(null);
     setActiveChallenge(data);
+    setChallengeTimeLeft(Number.isFinite(data?.duration) ? data.duration : null);
   }
 
   function handleChallengeComplete() {
     console.log('🎯 PlayerCardView: Challenge complete');
     setTriviaResult(null);
     setActiveChallenge(null);
+    setChallengeTimeLeft(null);
   }
+
+  const handleChallengeCountdown = useCallback((data) => {
+    if (Number.isFinite(data?.timeLeft) && data.timeLeft >= 0) setChallengeTimeLeft(data.timeLeft);
+  }, []);
 
   const handleTriviaResult = useCallback((data) => {
     if (data?.playerId?.toString() !== roomData.playerId?.toString()) return;
@@ -277,6 +285,7 @@ const PlayerCardView = ({ roomData, onSessionInvalid, onLocalExit }) => {
     socket?.on('launch-event', handleEvent);
     socket?.on('cell-marked', handleCellMarked);
     socket?.on('challenge-triggered', handleChallengeTriggered);
+    socket?.on('challenge-countdown', handleChallengeCountdown);
     socket?.on('challenge-complete', handleChallengeComplete);
     socket?.on('trivia-result', handleTriviaResult);
     socket?.on('challenge-result', handleChallengeResult);
@@ -320,6 +329,7 @@ const PlayerCardView = ({ roomData, onSessionInvalid, onLocalExit }) => {
       socket?.off('launch-event', handleEvent);
       socket?.off('cell-marked', handleCellMarked);
       socket?.off('challenge-triggered', handleChallengeTriggered);
+      socket?.off('challenge-countdown', handleChallengeCountdown);
       socket?.off('challenge-complete', handleChallengeComplete);
       socket?.off('trivia-result', handleTriviaResult);
       socket?.off('challenge-result', handleChallengeResult);
@@ -333,7 +343,7 @@ const PlayerCardView = ({ roomData, onSessionInvalid, onLocalExit }) => {
       socket?.off('tiebreak-vote-confirmed', handleTiebreakVoteConfirmed);
       socket?.off('tiebreak-results', handleTiebreakResults);
     };
-  }, [socket, joinRoom, roomData.roomCode, roomData.playerId, roomData.playerCapability, onSessionInvalid, handleCellMarked, handleGameStateUpdate, handleTriviaResult, handleChallengeResult, handleVotingStarted, handleVotingResults]);
+  }, [socket, joinRoom, roomData.roomCode, roomData.playerId, roomData.playerCapability, onSessionInvalid, handleCellMarked, handleGameStateUpdate, handleTriviaResult, handleChallengeResult, handleChallengeCountdown, handleVotingStarted, handleVotingResults]);
 
   const handleTiebreakVote = (performerId, stars) => {
     console.log(`⭐ Voting for ${performerId}: ${stars} stars`);
@@ -648,6 +658,7 @@ const PlayerCardView = ({ roomData, onSessionInvalid, onLocalExit }) => {
           externalPlayerCapability={roomData.playerCapability}
           roomConfig={roomData.room?.config}
           externalTriviaResult={triviaResult}
+          externalTimeLeft={challengeTimeLeft}
         />
       )}
     </div>

@@ -30,3 +30,18 @@ describe('adivinanza', () => {
     expect(screen.getByText(new RegExp(`respuesta ${message}`, 'i'))).toBeTruthy();
   });
 });
+
+describe('duración del reto', () => {
+  it.each([['dance', 37], ['group', 48], ['karaoke', 75]])(
+    'muestra para %s la duración configurada y sigue el reloj del servidor',
+    (type, duration) => {
+      const challenge = { type, duration, player: { name: 'Ana' }, data: 'Reto de prueba' };
+      const { rerender } = render(<ChallengeModal externalActiveChallenge={challenge} />);
+      expect(screen.getByText(new RegExp(`${duration} segundos`))).toBeTruthy();
+      rerender(<ChallengeModal externalActiveChallenge={challenge} externalTimeLeft={13} />);
+      expect(screen.getByText(/13 segundos/)).toBeTruthy();
+      rerender(<ChallengeModal externalActiveChallenge={challenge} externalTimeLeft={0} />);
+      expect(screen.getByText(/tiempo terminado/i)).toBeTruthy();
+    }
+  );
+});

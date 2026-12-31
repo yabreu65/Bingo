@@ -545,7 +545,15 @@ function handleTriviaAnswered(io, socket) {
 
       // Emitir a todos en la sala (incluyendo TV) la respuesta
       io.to(roomCode).emit('trivia-answered', publicResponseData);
-      io.to(roomCode).emit('trivia-result-public', publicResponseData);
+      // The answer is already validated and recorded: reveal it to the TV
+      // immediately instead of waiting for the challenge cleanup timer.
+      io.to(roomCode).emit('trivia-result-public', {
+        ...publicResponseData,
+        challengeId: activeChallenge.id,
+        isCorrect,
+        points,
+        correct: correctNum
+      });
       socket.emit('trivia-result', {
         ...publicResponseData,
         correct: correctNum,
@@ -589,13 +597,6 @@ function handleTriviaAnswered(io, socket) {
           await room.save();
 
           // Emitir que el challenge se completó
-          io.to(roomCode).emit('trivia-result-public', {
-            playerId,
-            answer: answerNum,
-            isCorrect,
-            points,
-            correct: correctNum
-          });
           io.to(roomCode).emit('challenge-complete', { success: true, result: { isCorrect, points } });
           io.to(roomCode).emit('challenge-completed', { success: true, result: { isCorrect, points } });
           io.to(roomCode).emit('game-state-changed', { state: 'playing' });

@@ -1,6 +1,7 @@
 import { StrictMode } from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import toast from 'react-hot-toast';
 import OrganizerDashboard from './OrganizerDashboard';
 
 const socketTest = vi.hoisted(() => {
@@ -201,5 +202,48 @@ describe('Organizador: abrir TV local', () => {
       expect(screen.queryByRole('dialog', { name: 'Pantalla de TV' })).not.toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Abrir TV' })).toBeVisible();
     } finally { open.mockRestore(); }
+  });
+});
+
+describe('Organizador: copiar enlaces', () => {
+  it('confirma solo cuando el portapapeles copió el enlace', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    render(<OrganizerDashboard roomData={roomData} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar URL' }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith('http://192.0.2.15:5190/player/ABC123'));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('URL copiada!', expect.any(Object)));
+    expect(screen.queryByLabelText('Enlace para copiar manualmente')).not.toBeInTheDocument();
+  });
+
+  it('muestra el enlace seleccionable si el portapapeles es rechazado', async () => {
+    vi.stubGlobal('navigator', { clipboard: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
+    render(<OrganizerDashboard roomData={roomData} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar URL' }));
+    const input = await screen.findByLabelText('Enlace para copiar manualmente');
+    expect(input).toHaveValue('http://192.0.2.15:5190/player/ABC123');
+    expect(toast.success).not.toHaveBeenCalledWith('URL copiada!', expect.any(Object));
+  });
+
+  it('utiliza la copia alternativa del navegador en una red local HTTP', async () => {
+    vi.stubGlobal('navigator', {});
+    const copy = vi.fn().mockReturnValue(true);
+    Object.defineProperty(document, 'execCommand', { value: copy, configurable: true });
+    try {
+      render(<OrganizerDashboard roomData={roomData} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Copiar URL' }));
+      expect(copy).toHaveBeenCalledWith('copy');
+      expect(toast.success).toHaveBeenCalledWith('URL copiada!', expect.any(Object));
+      expect(screen.queryByLabelText('Enlace para copiar manualmente')).not.toBeInTheDocument();
+    } finally {
+      delete document.execCommand;
+    }
+  });
+
+  it('permite seleccionar el enlace cuando no existe API de portapapeles', async () => {
+    vi.stubGlobal('navigator', {});
+    render(<OrganizerDashboard roomData={roomData} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Copiar URL' }));
+    expect(await screen.findByLabelText('Enlace para copiar manualmente')).toHaveValue('http://192.0.2.15:5190/player/ABC123');
   });
 });
