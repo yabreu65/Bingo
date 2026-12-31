@@ -1,5 +1,6 @@
 /** Generated from bingo-react/public/music. */
 export const LOCAL_MEDIA_FILES = new Set([
+  'y donde estan.mp4',
   'Ai Se Eu Te Pego.mp4',
   'Arenita Playita- CuartoPoder.mp4',
   'Azul Azul - Mama No Quiero Comer Mas Huevo.mp4',

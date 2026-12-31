@@ -175,7 +175,7 @@ const QuickJoin = ({ roomCode, onJoinComplete }) => {
     <div className="quick-join-container">
       <div className="quick-join-card">
         <div className="quick-join-header">
-          <h1 className="christmas-title">🎄 Bingo Bailable 🎅</h1>
+          <h1 className="christmas-title">Bingo Bailable</h1>
           <p className="quick-join-subtitle">Únete rápidamente a la sala</p>
         </div>
 

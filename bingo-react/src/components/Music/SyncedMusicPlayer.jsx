@@ -267,7 +267,7 @@ const SyncedMusicPlayer = ({ roomCode, isHost, hostCapability, playlist: supplie
       {showPlayer && (
         <div className="music-player">
           <div className="music-header">
-            <h3>🎄 Música Navideña 🎅</h3>
+            <h3>Música</h3>
             <button
               className="close-btn"
               onClick={() => setShowPlayer(false)}

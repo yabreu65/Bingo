@@ -14,7 +14,7 @@ vi.mock('./components/UI/Modal', () => ({ default: () => null }));
 vi.mock('./components/UI/Confetti', () => ({ default: () => null }));
 vi.mock('./components/Music/MusicPlayer', () => ({ default: () => null }));
 vi.mock('./context/useSocket', () => ({ useSocket: () => ({ socket: state.socket, leaveRoom: state.leaveRoom }) }));
-vi.mock('./components/Player/PlayerCardView', () => ({ default: ({ roomData, onSessionInvalid }) => <div>Cartón {roomData.cardNumber} marcas {roomData.bingoCard.markedCells.length}<button onClick={() => onSessionInvalid({ roomCode: roomData.roomCode, playerId: roomData.playerId })}>Simular rechazo de jugador</button></div> }));
+vi.mock('./components/Player/PlayerCardView', () => ({ default: ({ roomData, onSessionInvalid, onLocalExit }) => <div>Cartón {roomData.cardNumber} marcas {roomData.bingoCard.markedCells.length}<button onClick={() => onSessionInvalid({ roomCode: roomData.roomCode, playerId: roomData.playerId })}>Simular rechazo de jugador</button><button onClick={onLocalExit}>Salir de este dispositivo</button></div> }));
 vi.mock('./components/Organizer/OrganizerDashboard', () => ({ default: ({ roomData, onSessionInvalid }) => <button onClick={() => onSessionInvalid({ roomCode: roomData.roomCode, playerId: roomData.playerId })}>Simular rechazo definitivo</button> }));
 vi.mock('./components/Landing/LandingPage', () => ({ default: () => <div>Inicio</div> }));
 vi.mock('./components/TVDisplay/TVDisplay', () => ({ default: ({ tvSessionToken }) => <div>TV {tvSessionToken || 'sin sesión'}</div> }));

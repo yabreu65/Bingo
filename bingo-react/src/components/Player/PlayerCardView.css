@@ -552,37 +552,196 @@
   gap: var(--pf-space-4);
 }
 .player-game-scroll > * { flex-shrink: 0; margin-bottom: 0; }
-.bingo-claim-options {
-  width: min(100%, 720px);
-  max-height: 35dvh;
-  overflow-y: auto;
-  flex: 0 0 auto;
-  display: flex;
-  gap: var(--pf-space-2);
-}
-.pf-player-surface .bingo-claim-options .bingo-claim-btn {
-  flex: 1 1 0;
-  min-width: 0;
-  margin: 0;
-  padding-inline: var(--pf-space-2);
-  animation: none;
-}
 .winning-pattern { color: var(--pf-text); font-weight: 700; }
 
+/* Keep the whole card and primary controls visible on phone screens. */
+.player-status-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--pf-space-1);
+}
+.player-exit-btn {
+  min-height: var(--pf-touch-target);
+  padding: var(--pf-space-1) var(--pf-space-3);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-sm);
+  background: transparent;
+  color: var(--pf-text);
+  cursor: pointer;
+}
+.player-exit-btn:focus-visible {
+  outline: 3px solid var(--pf-focus);
+  outline-offset: 2px;
+}
 @media (max-width: 600px) {
-  .pf-player-surface .music-player {
-    width: min(calc(100vw - 16px), 350px);
-    max-height: min(58dvh, 520px);
-    right: 8px;
-    bottom: 80px;
-    padding: var(--pf-space-3);
-    overflow-y: auto;
-    border: 1px solid var(--pf-border);
-    background: var(--pf-surface);
+  .pf-player-surface.player-game-layout {
+    padding: max(var(--pf-space-2), env(safe-area-inset-top))
+      max(var(--pf-space-2), env(safe-area-inset-right))
+      max(var(--pf-space-2), env(safe-area-inset-bottom))
+      max(var(--pf-space-2), env(safe-area-inset-left));
+    gap: var(--pf-space-2);
   }
-  .pf-player-surface .music-player .current-song { padding: var(--pf-space-2); }
-  .pf-player-surface .music-player .control-btn,
-  .pf-player-surface .music-player .volume-btn,
-  .pf-player-surface .music-player .action-btn,
-  .pf-player-surface .music-player .close-btn { min-width: var(--pf-touch-target); min-height: var(--pf-touch-target); }
+  .player-game-scroll { gap: var(--pf-space-2); }
+  .pf-player-surface .player-header {
+    flex-direction: row;
+    gap: var(--pf-space-2);
+    padding: var(--pf-space-2) var(--pf-space-3);
+    text-align: left;
+  }
+  .player-info-header { min-width: 0; overflow-wrap: anywhere; }
+  .pf-player-surface .player-info-header h2 { font-size: 1rem; line-height: 1.2; }
+  .pf-player-surface .player-info-header p { font-size: .75rem; line-height: 1.3; }
+  .pf-player-surface .status-badge { min-height: 0; padding: 3px 8px; font-size: .7rem; white-space: nowrap; }
+  .pf-player-surface .player-exit-btn { min-height: var(--pf-touch-target); font-size: .75rem; }
+  .pf-player-surface .current-number-player {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--pf-space-2);
+    padding: var(--pf-space-2) var(--pf-space-3);
+  }
+  .pf-player-surface .number-label { margin: 0; font-size: .7rem; }
+  .pf-player-surface .number-value { font-size: 2.5rem; line-height: 1; }
+  .pf-player-surface .winning-pattern { font-size: .75rem; text-align: center; }
+  .pf-player-surface .player-bingo-card {
+    width: min(100%, max(260px, calc(100dvh - 350px)));
+    padding: var(--pf-space-2);
+  }
+  .pf-player-surface .bingo-card-header { margin-bottom: var(--pf-space-2); }
+  .pf-player-surface .bingo-card-row {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: clamp(4px, 1.3vw, var(--pf-space-2));
+  }
+  .pf-player-surface .bingo-card-cell { min-height: 44px; }
+  .pf-player-surface .waiting-message-player {
+    display: flex;
+    align-items: center;
+    gap: var(--pf-space-2);
+    padding: var(--pf-space-2) var(--pf-space-3);
+    text-align: left;
+  }
+  .pf-player-surface .waiting-message-player .spinner {
+    flex: 0 0 24px;
+    width: 24px;
+    height: 24px;
+    margin: 0;
+    border-width: 3px;
+  }
+  .pf-player-surface .waiting-message-player p { margin: 0; font-size: .8rem; line-height: 1.25; }
+}
+
+@media (max-width: 360px) {
+  .pf-player-surface .player-bingo-card {
+    width: min(100%, max(268px, calc(100dvh - 350px)));
+  }
+  .pf-player-surface .bingo-card-row { gap: 4px; }
+  .pf-player-surface .bingo-card-cell { min-width: 44px; }
+  .pf-player-surface .number-value { font-size: 2rem; }
+}
+
+@media (max-width: 360px) and (max-height: 650px) {
+  .pf-player-surface .player-header { padding-block: var(--pf-space-1); }
+  .pf-player-surface .player-status-actions { flex-direction: row; align-items: center; }
+  .pf-player-surface .number-value { font-size: 1.6rem; }
+}
+
+/* Keep the primary action visible below the card. */
+.player-bottom-controls {
+  width: min(100%, 720px);
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--pf-space-2);
+}
+.player-claim-panel { min-width: 0; flex: 1 1 auto; }
+.player-claim-hint {
+  margin: 0 0 var(--pf-space-1);
+  color: var(--pf-text-muted);
+  font-size: .75rem;
+  line-height: 1.25;
+  text-align: center;
+}
+.pf-player-surface .player-claim-panel .bingo-claim-btn {
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+  padding: var(--pf-space-2);
+  font-size: clamp(1rem, 4vw, 1.25rem);
+  line-height: 1.15;
+  animation: none;
+}
+.pf-player-surface .player-claim-panel .bingo-claim-btn:disabled {
+  background: #514632;
+  border-color: var(--pf-border);
+  color: #eee0c7;
+  box-shadow: none;
+  cursor: not-allowed;
+  transform: none;
+}
+.claim-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: grid;
+  place-items: center;
+  padding: var(--pf-space-4);
+  background: rgba(0, 0, 0, .75);
+}
+.claim-dialog {
+  width: min(100%, 420px);
+  padding: var(--pf-space-5);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-md);
+  background: var(--pf-surface);
+  color: var(--pf-text);
+  box-shadow: var(--pf-shadow-panel);
+}
+.claim-dialog h2 { margin: 0; font-size: 1.2rem; }
+.claim-dialog p { margin: var(--pf-space-2) 0 var(--pf-space-4); color: var(--pf-text-muted); }
+.claim-dialog-options { display: grid; gap: var(--pf-space-2); }
+.claim-dialog button {
+  min-height: var(--pf-touch-target);
+  width: 100%;
+  padding: var(--pf-space-2);
+  border: 1px solid var(--pf-border);
+  border-radius: var(--pf-radius-sm);
+  background: var(--pf-surface-raised);
+  color: var(--pf-text);
+  font-weight: 700;
+  cursor: pointer;
+}
+.claim-dialog .claim-dialog-cancel { margin-top: var(--pf-space-2); background: transparent; }
+
+@media (max-width: 600px) {
+  .pf-player-surface .player-header { padding: var(--pf-space-1) var(--pf-space-3); }
+  .pf-player-surface .player-status-actions { flex-direction: row; align-items: center; }
+  .pf-player-surface .called-numbers-section {
+    display: flex;
+    align-items: center;
+    gap: var(--pf-space-2);
+    min-height: 42px;
+    padding: var(--pf-space-1) var(--pf-space-2);
+  }
+  .pf-player-surface .called-numbers-section h3 {
+    flex: 0 0 auto;
+    margin: 0;
+    font-size: .75rem;
+    white-space: nowrap;
+  }
+  .pf-player-surface .called-numbers-grid {
+    min-width: 0;
+    flex: 1 1 auto;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    gap: var(--pf-space-1);
+    overflow-x: auto;
+  }
+  .pf-player-surface .called-number {
+    flex: 0 0 30px;
+    width: 30px;
+    height: 30px;
+    font-size: .8rem;
+  }
+  .called-numbers-empty { color: var(--pf-text-muted); font-size: .7rem; white-space: nowrap; }
 }

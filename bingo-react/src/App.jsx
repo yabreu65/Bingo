@@ -693,8 +693,7 @@ function App() {
           <div className="app">
             <Toaster position="top-right" toastOptions={{ duration: 3000 }} />
                 <Suspense fallback={<LoadingScreen />}>
-              <button onClick={handleLocalExit}>Salir de este dispositivo</button>
-              <PlayerCardView roomData={roomData} onSessionInvalid={handleSessionInvalid} />
+              <PlayerCardView roomData={roomData} onSessionInvalid={handleSessionInvalid} onLocalExit={handleLocalExit} />
             </Suspense>
           </div>
         );

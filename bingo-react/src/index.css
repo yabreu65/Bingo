@@ -10,7 +10,7 @@
 
 body {
   font-family: 'Arial', 'Segoe UI', 'Roboto', 'Helvetica Neue', sans-serif;
-  background: linear-gradient(135deg, #1a472a 0%, #2d5016 50%, #8b0000 100%);
+  background: var(--pf-bg);
   background-attachment: fixed;
   color: #fff;
   overflow-x: hidden;
@@ -32,12 +32,12 @@ body {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: #8b0000;
+  background: var(--pf-accent);
   border-radius: 5px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: #a00000;
+  background: var(--pf-accent-strong);
 }
 
 /* ========== TIPOGRAFÍA ========== */

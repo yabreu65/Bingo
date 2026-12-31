@@ -14,6 +14,11 @@ import { LOCAL_MEDIA_FILES } from './localMediaFiles.js';
 
 export const MUSIC_PLAYLISTS = [
   {
+    "title": "Y donde estan",
+    "artist": "Kilometro 002",
+    "localFile": "y donde estan.mp4"
+  },
+  {
     "title": "Ai Se Eu Te Pego",
     "artist": "Ai",
     "localFile": "Ai Se Eu Te Pego.mp4"

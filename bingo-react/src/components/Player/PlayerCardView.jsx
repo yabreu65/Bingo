@@ -1,18 +1,16 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import toast from 'react-hot-toast';
 import { useSocket } from '../../context/useSocket';
 import { API_URL } from '../../config/api';
 import ChallengeModal from '../Challenges/ChallengeModal';
 import TiebreakVotingModal from '../Voting/TiebreakVotingModal';
 import VotingModal from '../Voting/VotingModal';
-import SyncedMusicPlayer from '../Music/SyncedMusicPlayer';
 import { CARD_MATRIX_VERSION, getCardCell } from '../../utils/bingoCardGenerator';
-import { resolveMultimediaPolicy, shouldRenderPlayerMedia } from '../../utils/multimediaPolicy';
 import './PlayerCardView.css';
 
 const STORAGE_KEY = 'bingo_session';
 
-const PlayerCardView = ({ roomData, onSessionInvalid }) => {
+const PlayerCardView = ({ roomData, onSessionInvalid, onLocalExit }) => {
   const { socket, joinRoom } = useSocket();
   const [currentNumber, setCurrentNumber] = useState(roomData.currentNumber || null);
   const [calledNumbers, setCalledNumbers] = useState(roomData.calledNumbers || []);
@@ -23,25 +21,13 @@ const PlayerCardView = ({ roomData, onSessionInvalid }) => {
   );
   const [gameState, setGameState] = useState(roomData.gameState || 'waiting');
   const [winningMode, setWinningMode] = useState(null);
+  const [showClaimOptions, setShowClaimOptions] = useState(false);
+  const gameStateRevision = useRef(0);
   const [gameModes, setGameModes] = useState(() => roomData.room?.config?.gameModes?.length ? roomData.room.config.gameModes : [roomData.room?.config?.gameMode || roomData.gameMode || 'full']);
   const [activeEvent, setActiveEvent] = useState(null);
   const [activeChallenge, setActiveChallenge] = useState(null);
   const [triviaResult, setTriviaResult] = useState(null);
   const [activeVoting, setActiveVoting] = useState(null);
-  const managedPlaylist = useMemo(() => {
-    const tracks = roomData.room?.config?.activePlaylist?.tracks || [];
-    return tracks.filter(track => track.sourceType === 'local' && track.resourceId).map(track => ({
-      id: track._id,
-      title: track.title || track.statement,
-      artist: track.artist || 'Artista desconocido',
-      localFile: track.resourceId
-    }));
-  }, [roomData.room?.config?.activePlaylist]);
-  const multimediaPolicy = useMemo(
-    () => resolveMultimediaPolicy(roomData.room?.config),
-    [roomData.room?.config]
-  );
-
   // Estados para votación de tie-break
   const [tiebreakVoting, setTiebreakVoting] = useState(null); // { candidates, votingDuration, message }
 
@@ -76,6 +62,9 @@ const PlayerCardView = ({ roomData, onSessionInvalid }) => {
   }
 
   function handleGameStateChanged(data) {
+    if (!['waiting', 'playing', 'paused', 'finished'].includes(data?.state)) return;
+    gameStateRevision.current += 1;
+    if (data.state !== 'playing') setShowClaimOptions(false);
     setGameState(data.state);
   }
 
@@ -83,7 +72,9 @@ const PlayerCardView = ({ roomData, onSessionInvalid }) => {
     console.log('🔄 Game state update received:', data);
 
     // Actualizar estado del juego
-    if (data.gameState) {
+    if (['waiting', 'playing', 'paused', 'finished'].includes(data.gameState)) {
+      gameStateRevision.current += 1;
+      if (data.gameState !== 'playing') setShowClaimOptions(false);
       setGameState(data.gameState);
     }
     if (data.gameMode && !data.gameModes?.length) setGameModes([data.gameMode]);
@@ -215,6 +206,7 @@ const PlayerCardView = ({ roomData, onSessionInvalid }) => {
     // Función para sincronizar estado
     const syncGameState = () => {
       console.log('🔄 Requesting game state sync...');
+      const revisionAtRequest = gameStateRevision.current;
       socket.emit('sync-game-state', {
         roomCode: roomData.roomCode,
         playerId: roomData.playerId
@@ -240,7 +232,9 @@ const PlayerCardView = ({ roomData, onSessionInvalid }) => {
           }
 
           // Actualizar estado del juego
-          if (syncResponse.data.gameState) {
+          if (gameStateRevision.current === revisionAtRequest &&
+              ['waiting', 'playing', 'paused', 'finished'].includes(syncResponse.data.gameState)) {
+            if (syncResponse.data.gameState !== 'playing') setShowClaimOptions(false);
             setGameState(syncResponse.data.gameState);
           }
         } else {
@@ -394,6 +388,8 @@ const PlayerCardView = ({ roomData, onSessionInvalid }) => {
   };
 
   const handleClaimBingo = (selectedMode) => {
+    setShowClaimOptions(false);
+    if (gameState !== 'playing') return;
     if (confirm('¿Cantar BINGO?')) {
       socket?.emit('claim-bingo', {
         roomCode: roomData.roomCode,
@@ -409,6 +405,7 @@ const PlayerCardView = ({ roomData, onSessionInvalid }) => {
         <div className="no-card-message">
           <h2>⏳ Esperando...</h2>
           <p>Aún no has seleccionado un cartón</p>
+          {onLocalExit && <button type="button" className="player-exit-btn" onClick={onLocalExit}>Salir de este dispositivo</button>}
         </div>
       </div>
     );
@@ -429,16 +426,17 @@ const PlayerCardView = ({ roomData, onSessionInvalid }) => {
       {/* Header */}
       <div className="player-header">
         <div className="player-info-header">
-          <h2>🎄 {roomData.playerName || 'Jugador'} 🎅</h2>
+          <h2>{roomData.playerName || 'Jugador'}</h2>
           <p>Sala: #{roomData.roomCode} | Cartón #{roomData.cardNumber}</p>
         </div>
-        <div className="game-status">
+        <div className="game-status player-status-actions">
           <span className={`status-badge ${gameState}`}>
             {gameState === 'waiting' && '⏸️ En Espera'}
             {gameState === 'playing' && '▶️ En Juego'}
             {gameState === 'paused' && '⏸️ Pausado'}
             {gameState === 'finished' && '🏁 Finalizado'}
           </span>
+          {onLocalExit && <button type="button" className="player-exit-btn" onClick={onLocalExit}>Salir</button>}
         </div>
       </div>
 
@@ -518,6 +516,7 @@ const PlayerCardView = ({ roomData, onSessionInvalid }) => {
       <div className="called-numbers-section">
         <h3>Números cantados ({calledNumbers.length}):</h3>
         <div className="called-numbers-grid">
+          {calledNumbers.length === 0 && <span className="called-numbers-empty">Todavía no hay números</span>}
           {calledNumbers.slice(-15).reverse().map((num) => (
             <span key={num} className="called-number">
               {num}
@@ -531,28 +530,47 @@ const PlayerCardView = ({ roomData, onSessionInvalid }) => {
       )}
       </div>
 
-      {/* Bingo Button */}
-      {gameState === 'playing' && (
-        <div className="bingo-claim-options">{gameModes.map(mode => <button key={mode} className="bingo-claim-btn" onClick={() => handleClaimBingo(mode)}>
-          🎉 ¡CANTAR {mode === 'full' ? 'BINGO' : gameModeLabels[mode] || 'BINGO'}!
-        </button>)}</div>
-      )}
-
-      {/* Waiting Message */}
-      {gameState === 'waiting' && (
-        <div className="waiting-message-player">
-          <div className="spinner"></div>
-          <p>Esperando que el organizador inicie el juego...</p>
+      <div className="player-bottom-controls">
+        <div className="player-claim-panel">
+          {gameState !== 'playing' && (
+            <p className="player-claim-hint" role="status">
+              {gameState === 'waiting' ? 'Disponible cuando comience la partida' :
+                gameState === 'paused' ? 'Disponible cuando se reanude la partida' : 'Partida finalizada'}
+            </p>
+          )}
+          <button
+            type="button"
+            className="bingo-claim-btn"
+            disabled={gameState !== 'playing'}
+            onClick={() => gameModes.length === 1 ? handleClaimBingo(gameModes[0]) : setShowClaimOptions(true)}
+          >
+            ¡CANTAR BINGO!
+          </button>
         </div>
-      )}
+      </div>
 
-      {shouldRenderPlayerMedia(multimediaPolicy) && (
-        <SyncedMusicPlayer
-          roomCode={roomData.roomCode}
-          isHost={false}
-          playlist={managedPlaylist}
-          mediaPolicy={multimediaPolicy}
-        />
+      {showClaimOptions && gameState === 'playing' && (
+        <div className="claim-dialog-backdrop" onClick={() => setShowClaimOptions(false)}>
+          <div
+            className="claim-dialog"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="claim-dialog-title"
+            onClick={(event) => event.stopPropagation()}
+            onKeyDown={(event) => { if (event.key === 'Escape') setShowClaimOptions(false); }}
+          >
+            <h2 id="claim-dialog-title">¿Qué modalidad completaste?</h2>
+            <p>Elige cómo vas a cantar bingo.</p>
+            <div className="claim-dialog-options">
+              {gameModes.map(mode => (
+                <button type="button" key={mode} onClick={() => handleClaimBingo(mode)}>
+                  {gameModeLabels[mode] || gameModeLabels.full}
+                </button>
+              ))}
+            </div>
+            <button type="button" className="claim-dialog-cancel" onClick={() => setShowClaimOptions(false)}>Cancelar</button>
+          </div>
+        </div>
       )}
 
       {/* Tie-break Voting Modal */}

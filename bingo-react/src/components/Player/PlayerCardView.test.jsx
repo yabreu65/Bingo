@@ -1,5 +1,5 @@
 import { StrictMode } from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import PlayerCardView from './PlayerCardView';
 
@@ -13,7 +13,7 @@ const joinRoom = vi.fn();
 vi.mock('../../context/useSocket', () => ({ useSocket: () => ({ socket, joinRoom }) }));
 vi.mock('../Challenges/ChallengeModal', () => ({ default: () => null }));
 vi.mock('../Voting/VotingModal', () => ({ default: () => null }));
-vi.mock('../Music/SyncedMusicPlayer', () => ({ default: () => null }));
+vi.mock('../Music/SyncedMusicPlayer', () => ({ default: () => <div data-testid="player-music-control" /> }));
 
 const roomData = {
   roomCode: 'ABC123', playerId: 'p1', playerName: 'Ana', playerCapability: 'player-secret', cardNumber: 1,
@@ -100,15 +100,75 @@ it('still synchronizes on successful player join without an authorization reques
   expect(fetch).not.toHaveBeenCalled();
 });
 
-it('keeps claim controls outside the scrolling card area and claims the selected mode', () => {
+it.each(['optional', 'disabled'])('does not show player music controls when playback is %s', (playerPlayback) => {
+  const playerRoom = { ...roomData, room: { config: { gameModes: ['line'], multimediaPolicy: { playerPlayback } } } };
+  render(<PlayerCardView roomData={playerRoom} />);
+  expect(screen.queryByTestId('player-music-control')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: /CANTAR BINGO/ })).toBeInTheDocument();
+});
+
+it('keeps the bingo action outside the card and claims the chosen mode', () => {
   const { container } = render(<PlayerCardView roomData={roomData} />);
   const scroll = container.querySelector('.player-game-scroll');
-  const controls = container.querySelector('.bingo-claim-options');
+  const controls = container.querySelector('.player-bottom-controls');
   expect(scroll).toContainElement(screen.getAllByTestId('bingo-card-cell')[0]);
   expect(scroll).not.toContainElement(controls);
   vi.spyOn(window, 'confirm').mockReturnValue(true);
-  fireEvent.click(screen.getByRole('button', { name: /CANTAR 4 ESQUINAS/ }));
+  fireEvent.click(screen.getByRole('button', { name: /CANTAR BINGO/ }));
+  const dialog = screen.getByRole('dialog', { name: /modalidad completaste/i });
+  fireEvent.click(within(dialog).getByRole('button', { name: '4 ESQUINAS' }));
   expect(socket.emit).toHaveBeenCalledWith('claim-bingo', expect.objectContaining({ bingoType: 'fourCorners' }));
+  expect(screen.queryByRole('dialog', { name: /modalidad completaste/i })).not.toBeInTheDocument();
+});
+
+it('claims the sole selected mode directly', () => {
+  const singleMode = { ...roomData, room: { config: { gameModes: ['line'] } } };
+  vi.spyOn(window, 'confirm').mockReturnValue(true);
+  render(<PlayerCardView roomData={singleMode} />);
+  fireEvent.click(screen.getByRole('button', { name: /CANTAR BINGO/ }));
+  expect(socket.emit).toHaveBeenCalledWith('claim-bingo', expect.objectContaining({ bingoType: 'line' }));
+  expect(screen.queryByRole('dialog', { name: /modalidad completaste/i })).not.toBeInTheDocument();
+});
+
+it('keeps the bingo action visible and disables it while waiting or paused', () => {
+  render(<PlayerCardView roomData={{ ...roomData, gameState: 'waiting' }} />);
+  const button = screen.getByRole('button', { name: /CANTAR BINGO/ });
+  expect(button).toBeDisabled();
+  expect(screen.getByText(/Disponible cuando comience/)).toBeInTheDocument();
+  act(() => handlers['game-state-changed']({ state: 'playing' }));
+  expect(button).toBeEnabled();
+  fireEvent.click(button);
+  expect(screen.getByRole('dialog', { name: /modalidad completaste/i })).toBeInTheDocument();
+  act(() => handlers['game-state-changed']({ state: 'paused' }));
+  expect(button).toBeDisabled();
+  expect(screen.getByText(/Disponible cuando se reanude/)).toBeInTheDocument();
+  expect(screen.queryByRole('dialog', { name: /modalidad completaste/i })).not.toBeInTheDocument();
+  act(() => handlers['game-state-changed']({ state: 'playing' }));
+  expect(button).toBeEnabled();
+  expect(screen.queryByRole('dialog', { name: /modalidad completaste/i })).not.toBeInTheDocument();
+});
+
+it('does not replace a newer game start with an older sync response', async () => {
+  let syncCallback;
+  joinRoom.mockImplementationOnce((code, id, credentials, callback) => callback({ success: true }));
+  socket.emit.mockImplementationOnce((event, payload, callback) => {
+    if (event === 'sync-game-state') syncCallback = callback;
+  });
+  render(<PlayerCardView roomData={{ ...roomData, gameState: 'waiting' }} />);
+  await waitFor(() => expect(syncCallback).toBeTypeOf('function'));
+  act(() => handlers['game-state-changed']({ state: 'playing' }));
+  expect(screen.getByRole('button', { name: /CANTAR BINGO/ })).toBeEnabled();
+  act(() => syncCallback({ success: true, data: { gameState: 'waiting' } }));
+  expect(screen.getByRole('button', { name: /CANTAR BINGO/ })).toBeEnabled();
+});
+
+it('keeps the local exit action inside the player header', () => {
+  const onLocalExit = vi.fn();
+  const { container } = render(<PlayerCardView roomData={roomData} onLocalExit={onLocalExit} />);
+  const button = screen.getByRole('button', { name: 'Salir' });
+  expect(container.querySelector('.player-header')).toContainElement(button);
+  fireEvent.click(button);
+  expect(onLocalExit).toHaveBeenCalledTimes(1);
 });
 
 it('shows the active winning patterns before a claim and updates them on sync', () => {

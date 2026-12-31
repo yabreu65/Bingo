@@ -697,10 +697,10 @@ async function main() {
     });
     await playerAPage.reload();
     await waitForBody(playerAPage, /Números cantados|Mi Cartón|Esperando/);
+    assert.equal(await playerAPage.locator('.music-toggle-btn').count(), 0, 'Player view unexpectedly mounted music controls');
+    assert.deepEqual(disabledPlayerMediaRequests, [], 'Player view requested local media: ' + disabledPlayerMediaRequests.join(', '));
     playerAPage.off('request', captureDisabledPlayerMedia);
-    await playerAPage.locator('.music-toggle-btn').click({ force: true });
-    await waitForBody(playerAPage, /Pista visual uno|Pista visual dos/);
-    console.log('  player consumed the active room playlist through the visual music player');
+    console.log('  player view does not mount music controls or request media');
     await waitForBody(hostPage, /Jugadores Activos/);
     assert.match(await hostPage.locator('body').innerText(), /3/);
     console.log('  players joined with cards 1 and 2');

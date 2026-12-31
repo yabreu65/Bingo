@@ -329,3 +329,25 @@
     font-size: 0.9em;
   }
 }
+
+/* Shared surfaces during loading and session recovery. */
+.app { background: var(--pf-bg); }
+.reconnecting-screen, .reconnect-prompt-screen, .mode-selection-screen {
+  min-height: 100dvh;
+  background: radial-gradient(circle at 50% -10%, rgba(214,168,92,.2), transparent 38%), var(--pf-bg);
+  color: var(--pf-text);
+}
+.reconnecting-container, .reconnect-prompt-container {
+  background: var(--pf-surface);
+  border: 1px solid var(--pf-border);
+  color: var(--pf-text);
+}
+.reconnecting-container h2, .reconnect-content h2, .reconnect-content .session-question { color: var(--pf-text); }
+.reconnecting-container p, .reconnect-content .session-info { color: var(--pf-text-muted); }
+.reconnect-content .session-info strong { color: var(--pf-accent-strong); }
+.spinner-large { border-color: rgba(214,168,92,.2); border-top-color: var(--pf-accent); }
+.christmas-title {
+  background: none;
+  color: var(--pf-text);
+  -webkit-text-fill-color: currentColor;
+}
