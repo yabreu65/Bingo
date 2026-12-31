@@ -682,6 +682,141 @@
   .pf-tv-stage .current-number-value { font-size: clamp(5rem, 18vw, 8rem); }
   .pf-tv-stage .called-numbers-list { grid-template-columns: repeat(8, minmax(0, 1fr)); overflow: hidden; }
 }
+
+/* TV layouts must fit the browser's viewport, not the panel's advertised resolution. */
+.pf-tv-stage .qr-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .5rem;
+}
+.pf-tv-stage .qr-code-container svg {
+  display: block;
+  width: 220px;
+  width: clamp(96px, 24vh, 220px);
+  height: auto;
+}
+.pf-tv-stage .tv-trivia-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(4px, 1vh, 20px);
+  width: min(100%, 800px);
+}
+.pf-tv-stage .tv-trivia-option {
+  box-sizing: border-box;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding: clamp(5px, 1.5vh, 20px);
+  font-size: clamp(.8rem, 2.6vh, 1.5rem);
+}
+.pf-tv-stage .challenge-result-text {
+  margin: 0;
+  font-size: 2rem;
+  font-size: clamp(1.4rem, 6vh, 3rem);
+}
+.pf-tv-stage .called-number-item {
+  box-sizing: border-box;
+  min-height: 0;
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+}
+.pf-tv-stage .called-numbers-list {
+  grid-template-rows: minmax(0, 1fr);
+  align-items: stretch;
+}
+@media (max-width: 1599px) {
+  .pf-tv-stage .called-numbers-list {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (orientation: landscape) {
+  .pf-tv-stage .qr-overlay .qr-content {
+    display: grid;
+    grid-template-areas: "info qr" "audio audio";
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: clamp(6px, 1vh, 16px);
+    width: min(92%, 820px);
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: clamp(8px, 2vh, 24px);
+  }
+  .pf-tv-stage .qr-info { grid-area: info; gap: clamp(4px, 1vh, 10px); }
+  .pf-tv-stage .qr-icon { width: clamp(24px, 6vh, 64px); height: clamp(24px, 6vh, 64px); }
+  .pf-tv-stage .qr-title { font-size: clamp(1.15rem, 4vh, 2.5rem); }
+  .pf-tv-stage .qr-instructions { font-size: clamp(.8rem, 2vh, 1rem); }
+  .pf-tv-stage .qr-room-code { font-size: clamp(1.2rem, 4vh, 2rem); padding: .2em .8em; }
+  .pf-tv-stage .qr-code-container { grid-area: qr; margin: 0; padding: clamp(6px, 1vh, 16px); }
+  .pf-tv-stage .qr-overlay .tv-remote-audio-setup {
+    grid-area: audio;
+    justify-self: center;
+    gap: clamp(4px, 1vh, 12px);
+    padding: clamp(6px, 1vh, 12px);
+  }
+  .pf-tv-stage .qr-overlay .tv-remote-audio-setup p { font-size: clamp(.75rem, 2vh, 1rem); }
+}
+@media (orientation: landscape) and (max-width: 800px) {
+  .pf-tv-stage {
+    min-height: 100vh;
+    height: 100vh;
+    min-height: 100dvh;
+    height: 100dvh;
+    grid-template-areas: "header header" "video game-info" "video called-numbers";
+    grid-template-columns: minmax(0, 1.35fr) minmax(170px, .9fr);
+    grid-template-rows: auto minmax(0, 1fr) minmax(95px, 31%);
+    gap: 6px;
+    padding: 8px;
+    overflow: hidden;
+  }
+  .pf-tv-stage .grid-header { flex-wrap: nowrap; padding: 4px 8px; }
+  .pf-tv-stage .logo { font-size: clamp(.8rem, 3vh, 1.2rem); }
+  .pf-tv-stage .logo svg { width: 22px; height: 22px; }
+  .pf-tv-stage .room-status { flex-wrap: nowrap; gap: 4px; }
+  .pf-tv-stage .room-info-item, .pf-tv-stage .game-state-badge { min-height: 30px; padding: 4px 8px; font-size: .7rem; }
+  .pf-tv-stage .grid-game-info { gap: 4px; padding: 6px; }
+  .pf-tv-stage .current-number-card { padding: 4px; }
+  .pf-tv-stage .current-number-letter { font-size: clamp(1.2rem, 6vh, 3rem); }
+  .pf-tv-stage .current-number-value { font-size: clamp(2.5rem, 14vh, 7rem); }
+  .pf-tv-stage .game-stats { padding-top: 3px; gap: 4px; }
+  .pf-tv-stage .stat-item h3 { font-size: .6rem; }
+  .pf-tv-stage .stat-item p { font-size: .8rem; }
+  .pf-tv-stage .called-numbers-header { padding: 4px 8px; }
+  .pf-tv-stage .called-numbers-header h3 { font-size: .8rem; }
+  .pf-tv-stage .called-numbers-list { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px 8px; }
+  .pf-tv-stage .called-number-item { font-size: clamp(.85rem, 4vh, 1.3rem); }
+  .pf-tv-stage .now-playing-bar { min-height: 30px; padding: 4px 8px; }
+}
+@media (orientation: landscape) and (max-height: 900px) {
+  .pf-tv-stage .overlay { padding: clamp(8px, 2vh, 24px); }
+  .pf-tv-stage .challenge-content {
+    gap: clamp(4px, 1vh, 12px);
+    max-height: calc(100vh - 24px);
+    max-height: calc(100dvh - 24px);
+    padding: clamp(8px, 2vh, 24px);
+  }
+  .pf-tv-stage .challenge-content > * { margin: 0; }
+  .pf-tv-stage .challenge-icon { width: clamp(24px, 7vh, 64px); height: clamp(24px, 7vh, 64px); }
+  .pf-tv-stage .challenge-title { font-size: clamp(1.1rem, 5vh, 3rem); }
+  .pf-tv-stage .challenge-player { font-size: clamp(.8rem, 3vh, 1.5rem); }
+  .pf-tv-stage .challenge-text { font-size: clamp(.9rem, 3.5vh, 2rem); }
+  .pf-tv-stage .challenge-timer { margin: 0; padding: .1em .5em; font-size: clamp(1.2rem, 7vh, 4rem); }
+  .pf-tv-stage .challenge-content ol { margin: 0; font-size: clamp(.8rem, 2.8vh, 1.3rem); }
+  .pf-tv-stage .tv-manual-answer { margin-top: 0 !important; padding: clamp(4px, 1vh, 20px) !important; width: 100%; box-sizing: border-box; }
+  .pf-tv-stage .tv-manual-answer h3 { font-size: clamp(.8rem, 2.7vh, 1.8rem) !important; margin: 0 0 .2em !important; }
+  .pf-tv-stage .tv-manual-answer p { font-size: clamp(.75rem, 2.4vh, 1.3rem) !important; margin: 0 0 .2em !important; }
+  .pf-tv-stage .tv-manual-answer button { padding: clamp(4px, 1vh, 20px) !important; font-size: clamp(.75rem, 2.2vh, 1.3rem) !important; }
+
+  .pf-tv-stage .tiebreak-overlay { gap: clamp(6px, 2vh, 30px) !important; padding: clamp(8px, 3vh, 40px) !important; }
+  .pf-tv-stage .tiebreak-overlay h1 { font-size: clamp(1.2rem, 6vh, 3.5rem) !important; margin-bottom: .25em !important; }
+  .pf-tv-stage .tiebreak-overlay h2 { font-size: clamp(1rem, 4.5vh, 2.5rem) !important; }
+  .pf-tv-stage .tiebreak-overlay p { font-size: clamp(.8rem, 3vh, 1.8rem) !important; margin-bottom: .5em !important; }
+  .pf-tv-stage .tiebreak-overlay button { padding: clamp(8px, 2vh, 30px) clamp(16px, 5vw, 80px) !important; font-size: clamp(1rem, 5vh, 3rem) !important; }
+  .pf-tv-stage .tiebreak-overlay video { max-height: 35vh; object-fit: contain; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .pf-tv-stage *, .pf-tv-stage *::before, .pf-tv-stage *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }

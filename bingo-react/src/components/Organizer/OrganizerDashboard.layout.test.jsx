@@ -247,3 +247,36 @@ describe('Organizador: copiar enlaces', () => {
     expect(await screen.findByLabelText('Enlace para copiar manualmente')).toHaveValue('http://192.0.2.15:5190/player/ABC123');
   });
 });
+
+describe('Organizador: enlace temporal de TV visible', () => {
+  it.each(['LOCAL', 'REMOTE_PRESENTIAL', 'DISTRIBUTED', undefined])(
+    'muestra la opción en la modalidad %s',
+    (mode) => {
+      const room = { ...roomData, room: { ...roomData.room, config: { ...roomData.room.config, eventMode: mode } } };
+      render(<OrganizerDashboard roomData={room} />);
+      expect(screen.getByRole('button', { name: 'Generar enlace TV' })).toBeVisible();
+    }
+  );
+
+  it('genera el enlace desde una sala local y mantiene la opción disponible', async () => {
+    const token = 'a'.repeat(43);
+    const fetchMock = vi.fn(url => Promise.resolve(url.endsWith('/tv-authorization')
+      ? { ok: true, json: async () => ({ tvToken: token, expiresAt: new Date(Date.now() + 60000).toISOString() }) }
+      : { ok: true, json: async () => ({ players: [], availableCards: [] }) }));
+    vi.stubGlobal('fetch', fetchMock);
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    try {
+      render(<OrganizerDashboard roomData={roomData} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Generar enlace TV' }));
+      expect(await screen.findByLabelText('Enlace temporal de TV')).toHaveValue(
+        `http://192.0.2.15:5190/tv/ABC123?tvToken=${token}`
+      );
+      expect(fetchMock).toHaveBeenCalledWith(expect.stringContaining('/api/rooms/ABC123/tv-authorization'), expect.objectContaining({
+        method: 'POST', headers: { 'x-room-host-capability': 'test-only' }
+      }));
+      fireEvent.click(screen.getByRole('button', { name: 'Generar nuevo enlace TV' }));
+      expect(confirm).toHaveBeenCalled();
+      expect(fetchMock.mock.calls.filter(([url]) => url.endsWith('/tv-authorization'))).toHaveLength(1);
+    } finally { confirm.mockRestore(); }
+  });
+});

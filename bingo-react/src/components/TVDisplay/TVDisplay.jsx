@@ -862,10 +862,10 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
 
                 {activeChallenge.type === 'trivia' && activeChallenge.data && (
                   <>
-                    <div className="challenge-text" style={{ fontSize: '2rem', marginBottom: '30px', fontWeight: 'bold' }}>
+                    <div className="challenge-text tv-trivia-question" style={{ fontWeight: 'bold' }}>
                       {activeChallenge.data.question}
                     </div>
-                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '20px', maxWidth: '800px', margin: '0 auto' }}>
+                    {!activeChallenge.player?.isManual && <div className="tv-trivia-options">
                       {activeChallenge.data.options?.map((option, index) => {
                         let bgColor = 'rgba(255, 255, 255, 0.1)';
                         let borderColor = 'rgba(255, 255, 255, 0.3)';
@@ -883,12 +883,11 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
                         return (
                           <div
                             key={index}
+                            className="tv-trivia-option"
                             style={{
-                              padding: '20px',
                               backgroundColor: bgColor,
                               borderRadius: '12px',
                               border: `2px solid ${borderColor}`,
-                              fontSize: '1.5rem',
                               fontWeight: '600',
                               textAlign: 'center',
                               transition: 'all 0.3s ease'
@@ -898,7 +897,7 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
                           </div>
                         );
                       })}
-                    </div>
+                    </div>}
                     {triviaAnswer && (
                       <div style={{
                         marginTop: '30px',
@@ -912,7 +911,7 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
 
                     {/* Sección para responder por jugadores manuales - Solo si el jugador con el challenge es manual */}
                     {activeChallenge.player?.isManual && (
-                      <div style={{
+                      <div className="tv-manual-answer" style={{
                         marginTop: '40px',
                         padding: '25px',
                         backgroundColor: 'rgba(251, 191, 36, 0.15)',
@@ -1041,7 +1040,7 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
               <h2 className="challenge-title">{resultReveal.kind === 'trivia' ? 'RESULTADO DE LA TRIVIA' : 'RESULTADO DE LA ADIVINANZA'}</h2>
               {resultReveal.playerName && <p className="challenge-player">{resultReveal.playerName}</p>}
               {resultReveal.answer && <p className="challenge-text">Respuesta: {resultReveal.answer}</p>}
-              <p style={{ color: resultReveal.correct ? '#22c55e' : '#ef4444', fontSize: '3rem', fontWeight: 'bold' }}>
+              <p className="challenge-result-text" style={{ color: resultReveal.correct ? '#22c55e' : '#ef4444', fontWeight: 'bold' }}>
                 {resultReveal.correct ? '✅ ¡CORRECTO!' : '❌ INCORRECTO'}
               </p>
               <p className="challenge-text">{resultReveal.correct ? '👏 ¡Aplausos!' : '🐴 ¡Inténtalo de nuevo!'}</p>
@@ -1070,10 +1069,12 @@ const TVDisplay = ({ roomCode, tvCapability, tvSessionToken, tvAuthorizationErro
         {gameState === 'waiting' && !countdown && !activeChallenge && (
             <MotionBox className="overlay qr-overlay">
                 <div className="qr-content">
-                    <Tv size={64} className="qr-icon" />
-                    <h2 className="qr-title">Únete al Bingo Bailable</h2>
-                    <p className="qr-instructions">Escanea el código QR o entra a la sala:</p>
-                    <strong className="qr-room-code">{roomCode}</strong>
+                    <div className="qr-info">
+                      <Tv size={64} className="qr-icon" />
+                      <h2 className="qr-title">Únete al Bingo Bailable</h2>
+                      <p className="qr-instructions">Escanea el código QR o entra a la sala:</p>
+                      <strong className="qr-room-code">{roomCode}</strong>
+                    </div>
                     <div className="qr-code-container">
                         <QRCodeSVG value={createPlayerEntryURL(getShareableUrl(), roomCode)} size={220} includeMargin={true} />
                     </div>

@@ -1407,7 +1407,10 @@ async function main() {
     console.log('  organizer, TV and both recovered player sessions remained synchronized');
 
     console.log('E2E 11/11: temporary remote TV authorization and revocation');
-    await configureRoom(hostPage, roomCode, hostSession.hostCapability, { eventMode: 'REMOTE_PRESENTIAL' });
+    if (!localTvMode) {
+      const remoteTvRoom = await Room.findOne({ code: roomCode });
+      assert.equal(remoteTvRoom.config.eventMode, 'LOCAL', 'The remote TV link must work without changing event mode');
+    }
     await hostPage.reload();
     await waitForBody(hostPage, /TV remota/);
     await hostPage.getByRole('button', { name: /Generar enlace TV/ }).click();

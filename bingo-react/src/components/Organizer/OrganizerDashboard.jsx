@@ -930,9 +930,8 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid, onLocal
     }
   };
 
-  const isRemoteTvMode = ['REMOTE_PRESENTIAL', 'DISTRIBUTED'].includes(roomState.config?.eventMode);
-
   const handleGenerateRemoteTV = async () => {
+    if (tvAuthorization && !window.confirm('Al generar otro enlace se invalidará el anterior y se desconectará la TV vinculada. ¿Continuar?')) return;
     try {
       const response = await fetch(`${API_URL}/api/rooms/${roomState.code}/tv-authorization`, {
         method: 'POST',
@@ -1391,19 +1390,18 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid, onLocal
               )}
             </DashboardSection>
 
-            {isRemoteTvMode && (
-              <DashboardSection title="📺 TV remota">
+            <DashboardSection title="📺 TV remota">
                 <p className="text-sm text-slate-400 mb-3">
-                  Generá un enlace temporal para una única pantalla. No compartas tus credenciales de organizador.
+                  Generá un enlace temporal para una única pantalla. Generar otro enlace desconecta la TV vinculada.
                 </p>
-                {!tvAuthorization ? (
-                  <ActionButton
-                    icon={<Tv size={18} />}
-                    label="Generar enlace TV"
-                    onClick={handleGenerateRemoteTV}
-                    variant="success"
-                  />
-                ) : (
+                <ActionButton
+                  icon={<Tv size={18} />}
+                  label={tvAuthorization ? 'Generar nuevo enlace TV' : 'Generar enlace TV'}
+                  onClick={handleGenerateRemoteTV}
+                  variant="success"
+                  className="mb-3"
+                />
+                {tvAuthorization && (
                   <div className="space-y-3">
                     <p className="text-sm text-slate-300" role="status">
                       Estado: {tvAuthorization.connected ? 'TV conectada' : tvAuthorization.consumed ? 'Enlace consumido' : 'Esperando conexión'}
@@ -1448,8 +1446,7 @@ export default function OrganizerDashboard({ roomData, onSessionInvalid, onLocal
                     />
                   </div>
                 )}
-              </DashboardSection>
-            )}
+            </DashboardSection>
 
             </div>
             <div className="organizer-pane" data-mobile-section="jugadores">

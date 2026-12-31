@@ -330,3 +330,23 @@ it('si el navegador rechaza la preparación remota, permite reintentar sin fingi
     load.mockRestore(); play.mockRestore(); pause.mockRestore();
   }
 });
+
+it('presenta una sola lista interactiva y envía la respuesta del jugador manual', () => {
+  state.socket.emit.mockClear();
+  state.socket.on.mockImplementation((name, handler) => { state.handlers[name] = handler; });
+  const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  try {
+    const { container } = render(<TVDisplay roomCode="MANUAL" tvCapability={'x'.repeat(43)} />);
+    act(() => state.handlers['challenge-triggered']({
+      type: 'trivia', challengeId: 'manual-1', duration: 30,
+      player: { id: 'p1', name: 'Ana', isManual: true, cardNumber: 7 },
+      data: { question: '¿Cuál es la capital?', options: ['Caracas', 'Mérida', 'Valencia', 'Maracaibo'] }
+    }));
+    expect(container.querySelector('.tv-trivia-options')).toBeNull();
+    const buttons = container.querySelectorAll('.tv-manual-answer button');
+    expect(buttons).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: /A\. Caracas/ }));
+    expect(state.socket.emit).toHaveBeenCalledWith('trivia-answered', { roomCode: 'MANUAL', playerId: 'p1', answer: 0 });
+    expect(buttons[0]).toBeDisabled();
+  } finally { pause.mockRestore(); }
+});
